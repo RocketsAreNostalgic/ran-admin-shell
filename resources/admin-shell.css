@@ -73,10 +73,14 @@ body.admin-bar .ran-admin-shell {
 	margin-block-start: 20px;
 }
 
-/* Opt-in native notice destination; empty or hidden output reserves no space. */
+/* Opt-in native notice destination; empty or hidden output reserves no space.
+ * Global notices share core's .wrap inline inset, as .update-nag already does;
+ * the destination never takes .wrap's top margin. */
 .ran-admin-shell-notices {
 	clear: both;
 	display: flow-root;
+	margin-block: 0;
+	margin-inline: 2px 20px;
 }
 
 .ran-admin-shell-notices > .wp-header-end {
@@ -88,6 +92,18 @@ body.admin-bar .ran-admin-shell {
 .ran-admin-shell-notices > :is(div.notice, div.updated, div.error) {
 	clear: both;
 	margin-block-end: 20px;
+}
+
+/* Core keeps .update-nag's own inset; other notices before the destination match it. */
+#wpbody-content
+	> :is(div.notice, div.updated, div.error):not(.update-nag):has(
+		~ .ran-admin-shell-notices
+	) {
+	margin-inline: 2px 20px;
+}
+
+.ran-admin-shell-notices > :is(div.notice, div.updated, div.error) {
+	margin-inline: 0;
 }
 
 .ran-admin-shell *,
@@ -467,6 +483,14 @@ body.admin-bar .ran-admin-shell {
 @media (max-width: 782px) {
 	.ran-admin-shell {
 		margin-inline-start: -10px;
+	}
+
+	.ran-admin-shell-notices,
+	#wpbody-content
+		> :is(div.notice, div.updated, div.error):not(.update-nag):has(
+			~ .ran-admin-shell-notices
+		) {
+		margin-inline: 0 12px;
 	}
 
 	body.admin-bar .ran-admin-shell {
