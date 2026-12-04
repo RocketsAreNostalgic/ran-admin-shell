@@ -20,26 +20,58 @@ final class NoticeCascadeContractTest extends TestCase {
 }
 CSS;
 
-	/** Native relocation has run; the legacy nag keeps core's own id. */
 	private const PAGE = <<<'HTML'
 <!doctype html><html dir="ltr"><head><title>Cascade</title></head><body class="wp-admin">
 <div id="wpwrap"><div id="wpcontent"><div id="wpbody"><div id="wpbody-content">
 <div id="screen-meta-links"></div>
-<div data-probe="modern-nag" class="notice notice-warning update-nag inline"></div>
-<div data-probe="legacy-nag" id="update-nag" class="notice inline"></div>
-<div data-probe="pre-notice" class="notice notice-warning is-dismissible"></div>
-<div data-probe="pre-inline" class="notice notice-info inline"></div>
-<div data-probe="pre-updated" class="updated"></div>
-<div data-probe="pre-error" class="error"></div>
-<div data-probe="destination" class="ran-admin-shell-notices"><hr data-probe="marker" class="wp-header-end">
-<div data-probe="moved-notice" class="notice notice-error is-dismissible"></div>
-<div data-probe="moved-updated" class="updated"></div>
-<div data-probe="moved-error" class="error"></div>
-</div>
+{before}
+<div data-probe="destination" class="ran-admin-shell-notices"><hr data-probe="marker" class="wp-header-end">{moved}</div>
 <header class="ran-admin-shell"><div class="ran-admin-shell__inner"></div></header>
 <div data-probe="wrap" class="wrap"><div data-probe="owned" class="notice inline"></div></div>
 </div></div></div></div></div></body></html>
 HTML;
+
+	/** Notices common.js never moves; the legacy nag keeps core's own id. */
+	private const UNMOVED = <<<'HTML'
+<div data-probe="modern-nag" class="notice notice-warning update-nag inline"></div>
+<div data-probe="legacy-nag" id="update-nag" class="notice inline"></div>
+<div data-probe="pre-inline" class="notice notice-info inline"></div>
+HTML;
+
+	private const PRE = <<<'HTML'
+<div data-probe="pre-notice" class="notice notice-warning is-dismissible"></div>
+<div data-probe="pre-updated" class="updated"></div>
+<div data-probe="pre-error" class="error"></div>
+HTML;
+
+	private const MOVED = <<<'HTML'
+<div data-probe="moved-notice" class="notice notice-error is-dismissible"></div>
+<div data-probe="moved-updated" class="updated"></div>
+<div data-probe="moved-error" class="error"></div>
+HTML;
+
+	/**
+	 * Page states: after relocation (with unmoved and late pre-destination
+	 * notices), before JavaScript (the destination holds only its marker), and
+	 * with no global notices at all, as when every notice is dismissed.
+	 */
+	private const STATES = array(
+		'relocated' => array(
+			'before' => self::UNMOVED . self::PRE,
+			'moved'  => self::MOVED,
+		),
+		'pre-js'    => array(
+			'before' => self::UNMOVED . self::PRE,
+			'moved'  => '',
+		),
+		'empty'     => array(
+			'before' => '',
+			'moved'  => '',
+		),
+	);
+
+	/** Optional media features, evaluated in every on/off combination. */
+	private const OPTIONAL_MEDIA = array( 'prefers-reduced-motion: no-preference', 'forced-colors: active', 'max-height: 400px' );
 
 	private const INLINE = array( 'margin-inline-start', 'margin-inline-end' );
 
@@ -47,54 +79,99 @@ HTML;
 
 	private const MARGINS = array( 'margin-block-start', 'margin-inline-end', 'margin-block-end', 'margin-inline-start' );
 
+	/** @var array<int, list<array{shell: bool, media: string, selectors: list<array{xpath: string, specificity: array{int, int, int}, pseudo: string}>, declarations: list<array{string, string}>}>> */
+	private $parsed = array();
+
 	public function test_cascade_aligns_global_notices_with_wrap_and_keeps_core_nag_insets(): void {
-		foreach ( array( 1280, 783, 782, 375 ) as $width ) {
-			foreach ( array( false, true ) as $rtl ) {
-				foreach ( array( false, true ) as $optional_media ) {
-					$context = sprintf( '%dpx %s, optional media %s', $width, $rtl ? 'RTL' : 'LTR', $optional_media ? 'on' : 'off' );
-					$core    = $this->evaluate( false, $width, $rtl, $optional_media );
-					$all     = $this->evaluate( true, $width, $rtl, $optional_media );
-					$wrap    = $this->pick( $core['wrap'], self::INLINE );
-					$this->assertSame( $width <= 782 ? array( '0', '12px' ) : array( '2px', '20px' ), $wrap, $context );
-					foreach ( array( 'wrap', 'owned' ) as $probe ) {
-						$this->assertSame( $this->pick( $core[ $probe ], self::MARGINS ), $this->pick( $all[ $probe ], self::MARGINS ), "$context $probe" );
+		foreach ( self::STATES as $state => $markup ) {
+			foreach ( array( 1280, 783, 782, 375 ) as $width ) {
+				foreach ( array( false, true ) as $rtl ) {
+					foreach ( $this->optional_media_combinations() as $optional ) {
+						$context = sprintf( '%s %dpx %s, media [%s]', $state, $width, $rtl ? 'RTL' : 'LTR', implode( ', ', array_keys( array_filter( $optional ) ) ) );
+						$core    = $this->evaluate( false, $state, $width, $rtl, $optional );
+						$all     = $this->evaluate( true, $state, $width, $rtl, $optional );
+						$this->assertSame( $this->expected_probes( $markup ), array_keys( $all ), $context );
+						$this->assert_scenario( $core, $all, $width, $context );
 					}
-
-					$destination = $all['destination'];
-					$this->assertSame( $wrap, $this->pick( $destination, self::INLINE ), $context );
-					$this->assertSame( array( '0', '0' ), $this->pick( $destination, self::BLOCK ), $context );
-					$this->assertSame( 'flow-root', $destination['display'] ?? null, $context );
-					$this->assertSame( array(), array_diff( array_keys( $destination ), array( 'clear', 'display' ), self::INLINE, self::BLOCK ), $context . ': the empty destination must reserve no space.' );
-					$this->assertSame( 'none', $all['marker']['display'] ?? null, $context );
-
-					foreach ( array( 'pre-notice', 'pre-inline', 'pre-updated', 'pre-error' ) as $probe ) {
-						$this->assertSame( $wrap, $this->pick( $all[ $probe ], self::INLINE ), "$context $probe" );
-						$this->assertSame( '20px', $all[ $probe ]['margin-block-end'] ?? null, "$context $probe" );
-					}
-					foreach ( array( 'moved-notice', 'moved-updated', 'moved-error' ) as $probe ) {
-						$this->assertSame( array( '0', '0' ), $this->pick( $all[ $probe ], self::INLINE ), "$context $probe" );
-						$this->assertSame( $core[ $probe ]['margin-block-start'] ?? null, $all[ $probe ]['margin-block-start'] ?? null, "$context $probe" );
-						$this->assertSame( '20px', $all[ $probe ]['margin-block-end'] ?? null, "$context $probe" );
-					}
-					foreach ( array( 'modern-nag', 'legacy-nag' ) as $probe ) {
-						$this->assertSame( $this->pick( $core[ $probe ], self::INLINE ), $this->pick( $all[ $probe ], self::INLINE ), "$context $probe keeps core's inline margins" );
-						$this->assertSame( $core[ $probe ]['margin-block-start'] ?? null, $all[ $probe ]['margin-block-start'] ?? null, "$context $probe" );
-						$this->assertSame( '20px', $all[ $probe ]['margin-block-end'] ?? null, "$context $probe" );
-					}
-					$this->assertSame( $width <= 782 ? array( '0', '0' ) : array( '2px', '20px' ), $this->pick( $all['modern-nag'], self::INLINE ), $context );
-					$this->assertSame( array( '2px', '20px' ), $this->pick( $all['legacy-nag'], self::INLINE ), $context );
 				}
 			}
 		}
 	}
 
+	/**
+	 * @param array{before: string, moved: string} $markup Page state markup.
+	 * @return list<string>
+	 */
+	private function expected_probes( array $markup ): array {
+		preg_match_all( '/data-probe="([a-z-]+)"/', self::PAGE . $markup['before'] . $markup['moved'], $matches );
+		$probes = $matches[1];
+		sort( $probes );
+		return $probes;
+	}
+
+	/** @return list<array<string, bool>> */
+	private function optional_media_combinations(): array {
+		$combinations = array();
+		$count        = count( self::OPTIONAL_MEDIA );
+		for ( $mask = 0; $mask < 2 ** $count; $mask++ ) {
+			$combination = array();
+			foreach ( self::OPTIONAL_MEDIA as $bit => $feature ) {
+				$combination[ $feature ] = 0 !== ( $mask & ( 1 << $bit ) );
+			}
+			$combinations[] = $combination;
+		}
+		return $combinations;
+	}
+
+	/**
+	 * Check one viewport; probes absent from the page state are skipped.
+	 *
+	 * @param array<string, array<string, string>> $core Core-only computed declarations.
+	 * @param array<string, array<string, string>> $all  Core and shell computed declarations.
+	 */
+	private function assert_scenario( array $core, array $all, int $width, string $context ): void {
+		$wrap = $this->pick( $core['wrap'], self::INLINE );
+		$this->assertSame( $width <= 782 ? array( '0', '12px' ) : array( '2px', '20px' ), $wrap, $context );
+		foreach ( array( 'wrap', 'owned' ) as $probe ) {
+			$this->assertSame( $this->pick( $core[ $probe ], self::MARGINS ), $this->pick( $all[ $probe ], self::MARGINS ), "$context $probe" );
+		}
+
+		$destination = $all['destination'];
+		$this->assertSame( $wrap, $this->pick( $destination, self::INLINE ), $context );
+		$this->assertSame( array( '0', '0' ), $this->pick( $destination, self::BLOCK ), $context );
+		$this->assertSame( 'flow-root', $destination['display'] ?? null, $context );
+		$this->assertSame( array(), array_diff( array_keys( $destination ), array( 'clear', 'display' ), self::INLINE, self::BLOCK ), $context . ': the destination must reserve no space of its own.' );
+		$this->assertSame( 'none', $all['marker']['display'] ?? null, $context );
+
+		foreach ( array_intersect( array( 'pre-notice', 'pre-inline', 'pre-updated', 'pre-error' ), array_keys( $all ) ) as $probe ) {
+			$this->assertSame( $wrap, $this->pick( $all[ $probe ], self::INLINE ), "$context $probe" );
+			$this->assertSame( '20px', $all[ $probe ]['margin-block-end'] ?? null, "$context $probe" );
+		}
+		foreach ( array_intersect( array( 'moved-notice', 'moved-updated', 'moved-error' ), array_keys( $all ) ) as $probe ) {
+			$this->assertSame( array( '0', '0' ), $this->pick( $all[ $probe ], self::INLINE ), "$context $probe" );
+			$this->assertSame( $core[ $probe ]['margin-block-start'] ?? null, $all[ $probe ]['margin-block-start'] ?? null, "$context $probe" );
+			$this->assertSame( '20px', $all[ $probe ]['margin-block-end'] ?? null, "$context $probe" );
+		}
+		foreach ( array_intersect( array( 'modern-nag', 'legacy-nag' ), array_keys( $all ) ) as $probe ) {
+			$this->assertSame( $this->pick( $core[ $probe ], self::INLINE ), $this->pick( $all[ $probe ], self::INLINE ), "$context $probe keeps core's inline margins" );
+			$this->assertSame( $core[ $probe ]['margin-block-start'] ?? null, $all[ $probe ]['margin-block-start'] ?? null, "$context $probe" );
+			$this->assertSame( '20px', $all[ $probe ]['margin-block-end'] ?? null, "$context $probe" );
+		}
+		if ( isset( $all['modern-nag'], $all['legacy-nag'] ) ) {
+			$this->assertSame( $width <= 782 ? array( '0', '0' ) : array( '2px', '20px' ), $this->pick( $all['modern-nag'], self::INLINE ), $context );
+			$this->assertSame( array( '2px', '20px' ), $this->pick( $all['legacy-nag'], self::INLINE ), $context );
+		}
+	}
+
 	public function test_destination_and_marker_generate_no_pseudo_element_boxes(): void {
-		$xpath = $this->page( false );
-		foreach ( $this->rules( true ) as $rule ) {
-			foreach ( $rule['selectors'] as $selector ) {
-				if ( in_array( $selector['pseudo'], array( 'before', 'after' ), true ) ) {
-					foreach ( array( 'destination', 'marker' ) as $probe ) {
-						$this->assertFalse( $this->selects( $xpath, $this->probe( $xpath, $probe ), $selector['xpath'] ), $probe );
+		foreach ( array_keys( self::STATES ) as $state ) {
+			$xpath = $this->page( $state, false );
+			foreach ( $this->rules( true ) as $rule ) {
+				foreach ( $rule['selectors'] as $selector ) {
+					if ( in_array( $selector['pseudo'], array( 'before', 'after' ), true ) ) {
+						foreach ( array( 'destination', 'marker' ) as $probe ) {
+							$this->assertFalse( $this->selects( $xpath, $this->probe( $xpath, $probe ), $selector['xpath'] ), "$state $probe" );
+						}
 					}
 				}
 			}
@@ -117,10 +194,11 @@ HTML;
 	/**
 	 * Resolve the winning declarations for every probe in one viewport.
 	 *
+	 * @param array<string, bool> $optional Optional media features that apply.
 	 * @return array<string, array<string, string>>
 	 */
-	private function evaluate( bool $with_shell, int $width, bool $rtl, bool $optional_media ): array {
-		$xpath    = $this->page( $rtl );
+	private function evaluate( bool $with_shell, string $state, int $width, bool $rtl, array $optional ): array {
+		$xpath    = $this->page( $state, $rtl );
 		$computed = array();
 		$rules    = $this->rules( $with_shell );
 		$nodes    = $xpath->query( '//*[@data-probe]' );
@@ -129,7 +207,7 @@ HTML;
 			$this->assertInstanceOf( DOMElement::class, $node );
 			$winners = array();
 			foreach ( $rules as $order => $rule ) {
-				if ( ! $this->media_applies( $rule['media'], $width, $optional_media ) ) {
+				if ( ! $this->media_applies( $rule['media'], $width, $optional ) ) {
 					continue;
 				}
 				$specificity = null;
@@ -158,12 +236,14 @@ HTML;
 			ksort( $values );
 			$computed[ $node->getAttribute( 'data-probe' ) ] = $values;
 		}
+		ksort( $computed );
 		return $computed;
 	}
 
-	private function page( bool $rtl ): DOMXPath {
+	private function page( string $state, bool $rtl ): DOMXPath {
 		$document = new DOMDocument();
-		$html     = $rtl ? str_replace( array( 'dir="ltr"', 'class="wp-admin"' ), array( 'dir="rtl"', 'class="wp-admin rtl"' ), self::PAGE ) : self::PAGE;
+		$html     = str_replace( array( '{before}', '{moved}' ), array( self::STATES[ $state ]['before'], self::STATES[ $state ]['moved'] ), self::PAGE );
+		$html     = $rtl ? str_replace( array( 'dir="ltr"', 'class="wp-admin"' ), array( 'dir="rtl"', 'class="wp-admin rtl"' ), $html ) : $html;
 		$this->assertTrue( $document->loadHTML( $html, LIBXML_NOERROR | LIBXML_NOWARNING ) );
 		return new DOMXPath( $document );
 	}
@@ -180,7 +260,8 @@ HTML;
 		return true === $xpath->evaluate( 'boolean(self::*[' . $predicate . '])', $node );
 	}
 
-	private function media_applies( string $media, int $width, bool $optional_media ): bool {
+	/** @param array<string, bool> $optional Optional media features that apply. */
+	private function media_applies( string $media, int $width, array $optional ): bool {
 		if ( '' === $media ) {
 			return true;
 		}
@@ -188,10 +269,11 @@ HTML;
 			if ( 1 !== preg_match( '/^\(\s*([a-z-]+)\s*:\s*([^)]+?)\s*\)$/', trim( $feature ), $match ) ) {
 				$this->fail( 'Unmodelled media query: ' . $media );
 			}
-			if ( 'max-width' === $match[1] ) {
-				$applies = $width <= (int) $match[2];
-			} elseif ( in_array( $match[1] . ': ' . $match[2], array( 'prefers-reduced-motion: no-preference', 'forced-colors: active', 'max-height: 400px' ), true ) ) {
-				$applies = $optional_media;
+			$condition = $match[1] . ': ' . $match[2];
+			if ( 'max-width' === $match[1] && 1 === preg_match( '/^([0-9]+)px$/', $match[2], $length ) ) {
+				$applies = $width <= (int) $length[1];
+			} elseif ( isset( $optional[ $condition ] ) ) {
+				$applies = $optional[ $condition ];
 			} else {
 				$this->fail( 'Unmodelled media feature: ' . $media );
 			}
@@ -249,6 +331,9 @@ HTML;
 	 * @return list<array{shell: bool, media: string, selectors: list<array{xpath: string, specificity: array{int, int, int}, pseudo: string}>, declarations: list<array{string, string}>}>
 	 */
 	private function rules( bool $with_shell ): array {
+		if ( isset( $this->parsed[ (int) $with_shell ] ) ) {
+			return $this->parsed[ (int) $with_shell ];
+		}
 		$sheets = array( self::CORE_CSS );
 		if ( $with_shell ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact native file bytes for standalone configuration, immutable resource verification or isolated fixture evidence.
@@ -294,6 +379,7 @@ HTML;
 				}
 			}
 		}
+		$this->parsed[ (int) $with_shell ] = $rules;
 		return $rules;
 	}
 

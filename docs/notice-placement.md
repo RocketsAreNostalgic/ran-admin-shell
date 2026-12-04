@@ -75,7 +75,8 @@ dismissed states, including `notice`, `updated`, `error` and core's modern and
 legacy update nags. It is package fixture evidence, not an installed WordPress
 or native-control acceptance claim. `tests/NoticeCascadeContractTest.php`
 resolves every shipped rule together with core's notice and inset rules for
-desktop and narrow LTR and RTL viewports.
+desktop and narrow LTR and RTL viewports, after relocation, before JavaScript
+and with no global notices.
 
 Run the package's `composer check` and `pnpm check`, including render,
 synchronization, immutable provenance and committed-export distribution proofs.
