@@ -36,23 +36,26 @@ Before JavaScript, global notices emitted by WordPress precede the destination
 and shell. After native relocation they are inside the destination, still before
 the shell. Owned inline page notices start below navigation and stay there. The
 opt-in CSS gives each global notice bottom separation and aligns it with the
-inline inset of core's `.wrap` and `.update-nag`: 2px start and 20px end on
-desktop, 0 start and 12px end at 782px and below, mirrored by logical properties
-in RTL. The destination takes that inset and its relocated notices drop core's
-15px side margins, as notices inside `.wrap` do. Other notices before the
-destination take the same inset; `.update-nag` keeps core's own inline margins.
-The destination never takes `.wrap`'s top margin. It establishes a formatting
-context and hides the marker; empty, HTML-hidden, CSS-hidden and removed notices
-therefore contribute no reserved spacing. It does not test visibility with
-`:not([hidden])`, which would still count CSS-hidden notices. The
-pre-destination selector uses `:has()`, supported by current WordPress-supported
-browsers. The destination and its global notices clear WordPress's floated
-Screen Options and Help controls before and after relocation. An empty
-destination adds no notice gap, though the native controls still need their own
-row above the shell. The existing direct-sibling notice/header rule remains for
-unadopted consumers; the destination breaks that adjacency deliberately.
-Consumers must retire any local broad sibling spacing override that duplicates
-this adopted spacing, while preserving its hidden/mixed-state regressions.
+inline inset of core's `.wrap`: 2px start and 20px end on desktop, 0 start and
+12px end at 782px and below, mirrored by logical properties in RTL. The
+destination takes that inset and its relocated notices drop core's 15px side
+margins, as notices inside `.wrap` do. Other notices before the destination take
+the same inset. Core's update nags are excluded and keep core's own margins: the
+`.update-nag.notice` form shares the desktop inset but takes core's responsive
+`.notice` margins (0 on both sides) at 782px and below, while the legacy
+`#update-nag` keeps 2px start and 20px end at every width. The destination never
+takes `.wrap`'s top margin. It establishes a formatting context and hides the
+marker; empty, HTML-hidden, CSS-hidden and removed notices therefore contribute
+no reserved spacing. It does not test visibility with `:not([hidden])`, which
+would still count CSS-hidden notices. The pre-destination selector uses
+`:has()`, supported by current WordPress-supported browsers. The destination and
+its global notices clear WordPress's floated Screen Options and Help controls
+before and after relocation. An empty destination adds no notice gap, though the
+native controls still need their own row above the shell. The existing
+direct-sibling notice/header rule remains for unadopted consumers; the
+destination breaks that adjacency deliberately. Consumers must retire any local
+broad sibling spacing override that duplicates this adopted spacing, while
+preserving its hidden/mixed-state regressions.
 
 The destination must remain a direct child of `#wpbody-content`, immediately
 before the shell. Do not put the shell inside `.wrap` or give the destination
@@ -68,9 +71,11 @@ retain their structure; adoption is consumer markup.
 `fixtures/notice-placement.php` is a standalone full-page composition preview,
 with simplified native styling and inert Help/Screen Options controls. It covers
 global-only, owned-only, combined, empty, hidden, mixed, CSS-hidden and
-dismissed states, including `notice`, `updated`, `error` and a core
-`.update-nag`. It is package fixture evidence, not an installed WordPress or
-native-control acceptance claim.
+dismissed states, including `notice`, `updated`, `error` and core's modern and
+legacy update nags. It is package fixture evidence, not an installed WordPress
+or native-control acceptance claim. `tests/NoticeCascadeContractTest.php`
+resolves every shipped rule together with core's notice and inset rules for
+desktop and narrow LTR and RTL viewports.
 
 Run the package's `composer check` and `pnpm check`, including render,
 synchronization, immutable provenance and committed-export distribution proofs.

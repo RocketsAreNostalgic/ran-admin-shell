@@ -33,7 +33,7 @@ $ran_admin_shell = array(
 		.wrap { margin: 10px 20px 0 2px; min-height: 180vh; }
 		.notice, div.updated, div.error { background: #fff; border-inline-start: 4px solid #dba617; margin: 5px 15px 2px; padding: 8px 12px; }
 		.wrap .notice, .wrap div.updated, .wrap div.error { margin: 5px 0 15px; }
-		.update-nag { display: inline-block; margin: 25px 20px 0 2px; padding: 11px 15px; }
+		#update-nag, .update-nag { display: inline-block; margin: 25px 20px 0 2px; padding: 11px 15px; }
 		#screen-meta-links { float: right; margin: 0 20px 0 0; }
 		#screen-options-link-wrap, #contextual-help-link-wrap { float: left; margin: 0 0 0 6px; }
 		#screen-meta-links .screen-meta-toggle { position: relative; top: 0; }
@@ -53,6 +53,7 @@ $ran_admin_shell = array(
 		</div>
 		<?php if ( 'update-nag' === $case ) : ?>
 			<div id="core-update-nag" class="notice notice-warning update-nag inline">Core update nag</div>
+			<div id="update-nag" class="notice inline">Legacy update nag</div>
 		<?php endif; ?>
 		<?php if ( $has_global ) : ?>
 			<div id="global-notice" class="<?php echo esc_attr( $notice_class ); ?>"><p>Unrelated global notice</p></div>
