@@ -265,23 +265,22 @@ HTML;
 		if ( '' === $media ) {
 			return true;
 		}
+		// Validate every condition before combining them, so a false one cannot hide an unmodelled one.
+		$applies = true;
 		foreach ( explode( ' and ', (string) preg_replace( '/^(only\s+)?screen\s+and\s+/', '', $media ) ) as $feature ) {
 			if ( 1 !== preg_match( '/^\(\s*([a-z-]+)\s*:\s*([^)]+?)\s*\)$/', trim( $feature ), $match ) ) {
 				$this->fail( 'Unmodelled media query: ' . $media );
 			}
 			$condition = $match[1] . ': ' . $match[2];
 			if ( 'max-width' === $match[1] && 1 === preg_match( '/^([0-9]+)px$/', $match[2], $length ) ) {
-				$applies = $width <= (int) $length[1];
+				$applies = $applies && $width <= (int) $length[1];
 			} elseif ( isset( $optional[ $condition ] ) ) {
-				$applies = $optional[ $condition ];
+				$applies = $applies && $optional[ $condition ];
 			} else {
 				$this->fail( 'Unmodelled media feature: ' . $media );
 			}
-			if ( ! $applies ) {
-				return false;
-			}
 		}
-		return true;
+		return $applies;
 	}
 
 	/**
