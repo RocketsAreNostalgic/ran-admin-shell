@@ -3,10 +3,10 @@
 
 require_once dirname( __DIR__ ) . '/tests/bootstrap.php';
 
-$cases = array( 'global-only', 'owned-only', 'combined', 'empty', 'hidden', 'mixed', 'dismissed', 'css-hidden', 'updated', 'error' );
+$cases = array( 'global-only', 'owned-only', 'combined', 'empty', 'hidden', 'mixed', 'dismissed', 'css-hidden', 'updated', 'error', 'update-nag' );
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview selects an allowlisted composition without protected mutation.
 $case            = isset( $_GET['case'] ) && is_string( $_GET['case'] ) && in_array( $_GET['case'], $cases, true ) ? $_GET['case'] : 'combined';
-$has_global      = in_array( $case, array( 'global-only', 'combined', 'mixed', 'updated', 'error' ), true );
+$has_global      = in_array( $case, array( 'global-only', 'combined', 'mixed', 'updated', 'error', 'update-nag' ), true );
 $has_owned       = in_array( $case, array( 'owned-only', 'combined', 'mixed' ), true );
 $notice_class    = in_array( $case, array( 'updated', 'error' ), true ) ? $case : 'notice notice-warning';
 $ran_admin_shell = array(
@@ -32,13 +32,14 @@ $ran_admin_shell = array(
 		#wpcontent { padding-inline-start: 20px; }
 		.wrap { margin: 10px 20px 0 2px; min-height: 180vh; }
 		.notice, div.updated, div.error { background: #fff; border-inline-start: 4px solid #dba617; margin: 5px 15px 2px; padding: 8px 12px; }
-		.wrap .notice { margin: 5px 0 15px; }
+		.wrap .notice, .wrap div.updated, .wrap div.error { margin: 5px 0 15px; }
+		#update-nag, .update-nag { display: inline-block; margin: 25px 20px 0 2px; padding: 11px 15px; }
 		#screen-meta-links { float: right; margin: 0 20px 0 0; }
 		#screen-options-link-wrap, #contextual-help-link-wrap { float: left; margin: 0 0 0 6px; }
 		#screen-meta-links .screen-meta-toggle { position: relative; top: 0; }
 		#screen-meta-links .show-settings { border: 1px solid #c3c4c7; border-top: none; height: auto; margin-bottom: 0; padding: 0 6px 0 16px; background: #fff; border-radius: 0 0 4px 4px; color: #646970; }
 		#screen-meta-links .show-settings::after { content: "⌄"; display: inline-block; padding: 0 5px; line-height: 1.5; vertical-align: top; }
-		@media (max-width: 782px) { #wpcontent { padding-inline-start: 10px; } #screen-meta-links { margin-right: 10px; margin-bottom: 20px; } }
+		@media (max-width: 782px) { #wpcontent { padding-inline-start: 10px; } .wrap { margin-inline: 0 12px; } .notice, .wrap div.updated, .wrap div.error { margin: 20px 0 10px; } #screen-meta-links { margin-right: 10px; margin-bottom: 20px; } }
 	</style>
 	<?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- Standalone preview has no WordPress enqueue lifecycle; this fixed local stylesheet is its fixture resource. ?>
 	<link rel="stylesheet" href="../resources/admin-shell.css" />
@@ -50,6 +51,10 @@ $ran_admin_shell = array(
 			<div id="screen-options-link-wrap" class="hide-if-no-js screen-meta-toggle"><button type="button" id="show-settings-link" class="button button-compact show-settings" aria-controls="screen-options-wrap" aria-expanded="false">Screen Options</button></div>
 			<div id="contextual-help-link-wrap" class="hide-if-no-js screen-meta-toggle"><button type="button" id="contextual-help-link" class="button button-compact show-settings" aria-controls="contextual-help-wrap" aria-expanded="false">Help</button></div>
 		</div>
+		<?php if ( 'update-nag' === $case ) : ?>
+			<div id="core-update-nag" class="notice notice-warning update-nag inline">Core update nag</div>
+			<div id="update-nag" class="notice inline">Legacy update nag</div>
+		<?php endif; ?>
 		<?php if ( $has_global ) : ?>
 			<div id="global-notice" class="<?php echo esc_attr( $notice_class ); ?>"><p>Unrelated global notice</p></div>
 		<?php endif; ?>

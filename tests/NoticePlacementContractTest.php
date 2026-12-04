@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 
 final class NoticePlacementContractTest extends TestCase {
 	public function test_each_composition_has_one_pre_shell_marker_and_contextual_feedback(): void {
-		foreach ( array( 'global-only', 'owned-only', 'combined', 'empty', 'hidden', 'mixed', 'dismissed', 'css-hidden', 'updated', 'error' ) as $case ) {
+		foreach ( array( 'global-only', 'owned-only', 'combined', 'empty', 'hidden', 'mixed', 'dismissed', 'css-hidden', 'updated', 'error', 'update-nag' ) as $case ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Preserve controlled query state around a read-only fixture include.
 			$previous_query = $_GET;
 			$_GET           = array( 'case' => $case );
@@ -31,9 +31,16 @@ final class NoticePlacementContractTest extends TestCase {
 			if ( in_array( $case, array( 'owned-only', 'combined', 'mixed' ), true ) ) {
 				$this->assertSame( 1.0, $xpath->evaluate( 'count(//header/following-sibling::div//div[@id="owned-notice" and contains(@class,"inline")])' ), $case );
 			}
-			if ( in_array( $case, array( 'global-only', 'combined', 'mixed', 'updated', 'error' ), true ) ) {
+			if ( in_array( $case, array( 'global-only', 'combined', 'mixed', 'updated', 'error', 'update-nag' ), true ) ) {
 				$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[@id="global-notice"]/following-sibling::header)' ), $case );
 			}
+			$expected_nags = 'update-nag' === $case ? 1.0 : 0.0;
+			$this->assertSame( $expected_nags, $xpath->evaluate( 'count(//main/div[@id="core-update-nag" and contains(@class,"update-nag") and contains(@class,"inline")]/following-sibling::div[@class="ran-admin-shell-notices"])' ), $case );
+			$this->assertSame( $expected_nags, $xpath->evaluate( 'count(//main/div[@id="update-nag" and contains(@class,"notice") and contains(@class,"inline")]/following-sibling::div[@class="ran-admin-shell-notices"])' ), $case );
 		}
+	}
+
+	public function test_resource_php_bytes_are_preserved(): void {
+		$this->assertSame( '1f6ff257758bb76aef76bf450216ac5f045558e8c7e954f084e18366d2ba72dc', hash_file( 'sha256', dirname( __DIR__ ) . '/resources/admin-shell.php' ) );
 	}
 }
