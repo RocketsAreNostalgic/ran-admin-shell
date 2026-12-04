@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.1.1...v2.1.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **css:** align pre-shell notices with core wrap inset ([#50](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/50)) ([f6c4a7d](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/f6c4a7d2a20fbb5bfdef2af39069115ecfd531f3))
+
 ## [2.1.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.1.0...v2.1.1) (2026-11-08)
 
 
