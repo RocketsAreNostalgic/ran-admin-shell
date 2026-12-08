@@ -71,7 +71,7 @@ HTML;
 	);
 
 	/** Optional media features, evaluated in every on/off combination. */
-	private const OPTIONAL_MEDIA = array( 'prefers-reduced-motion: no-preference', 'forced-colors: active', 'max-height: 400px' );
+	private const OPTIONAL_MEDIA = array( 'prefers-reduced-motion: no-preference', 'forced-colors: active', 'hover: hover', 'max-height: 400px' );
 
 	private const INLINE = array( 'margin-inline-start', 'margin-inline-end' );
 
