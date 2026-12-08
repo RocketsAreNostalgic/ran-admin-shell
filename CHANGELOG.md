@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.1.1...v2.2.0) (2026-12-08)
+
+
+### Features
+
+* **nav:** add hover underline and inverse notch indicator ([#52](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/52)) ([b16ea21](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/b16ea214b134e6d087d6af6e0f24766126d5254e))
+
+
+### Bug Fixes
+
+* **css:** align pre-shell notices with core wrap inset ([#50](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/50)) ([f6c4a7d](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/f6c4a7d2a20fbb5bfdef2af39069115ecfd531f3))
+
 ## [2.1.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.1.0...v2.1.1) (2026-11-08)
 
 
