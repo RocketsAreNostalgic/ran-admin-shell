@@ -237,3 +237,40 @@ test('committed link replacements reconcile resize targets and recreate the host
 	controller.destroy();
 	assert.equal(f.observed.size, 0);
 });
+
+test('hovering or leaving inactive links never moves or corrupts the active indicator', () => {
+	const f = fixture();
+	const controller = createSectionNavigation(f.host);
+	assert.deepEqual([...f.events.keys()], ['focusin']);
+	assert.equal(f.styles.get('--ran-section-indicator-x'), '23px');
+	assert.equal(f.styles.get('--ran-section-indicator-top'), '34px');
+	assert.equal(f.styles.get('--ran-section-indicator-width'), '50px');
+	assert.equal(f.classes.has('ran-section-navigation--moving'), false);
+
+	// Pointer hover/leave or unrelated observer ticks while hovering inactive links
+	// must keep the active indicator pinned to the aria-current="page" destination.
+	for (const eventName of [
+		'pointerenter',
+		'pointerover',
+		'mouseover',
+		'pointerleave',
+		'mouseout',
+	]) {
+		assert.equal(f.events.has(eventName), false);
+	}
+	f.resize(f.links[1]);
+	f.resize(f.links[2]);
+	assert.equal(f.styles.get('--ran-section-indicator-x'), '23px');
+	assert.equal(f.styles.get('--ran-section-indicator-top'), '34px');
+	assert.equal(f.styles.get('--ran-section-indicator-width'), '50px');
+	assert.equal(f.classes.has('ran-section-navigation--ready'), true);
+	assert.equal(f.classes.has('ran-section-navigation--moving'), false);
+
+	// Activating a previously hovered destination still animates cleanly from current.
+	f.select(2);
+	controller.update({ animate: true });
+	assert.equal(f.styles.get('--ran-section-indicator-x'), '153px');
+	assert.equal(f.styles.get('--ran-section-indicator-width'), '50px');
+	assert.equal(f.classes.has('ran-section-navigation--moving'), true);
+	controller.destroy();
+});

@@ -37,7 +37,16 @@ For standalone navigation, consumers can apply `ran-section-navigation` and
 `nav`, and `ran-section-navigation__link` to its destination anchors. Set
 `aria-current="page"` on at most one link. Both profiles use a 2px current
 border: the inherited Shell indicator token, otherwise the WordPress admin theme
-colour (`--wp-admin-theme-color`, falling back to `#3858e9`). Consumers own
+colour (`--wp-admin-theme-color`, falling back to `#3858e9`). On pointer devices
+(`@media (hover: hover)`), hovering an inactive destination colours its
+pre-reserved 2px `border-block-end` using `--ran-admin-shell-nav-hover-indicator`
+(legacy Shell navigation) or `--ran-section-indicator-hover-color` (inheriting
+`--ran-admin-shell-nav-hover-indicator`, otherwise
+`--wpds-color-stroke-surface-neutral-strong` with `#8d8d8d` fallback). The hover
+underline is visually subtler than the active indicator, causes no layout shift,
+never moves or corrupts the sliding active indicator, and leaves touch devices,
+`aria-current="page"`, keyboard focus and `forced-colors` (`CanvasText` active,
+`Highlight` hover/focus) intact. Consumers own
 labels, permissions, URLs and authoritative current state. Static styles need no
 script; the optional controller supplies shared motion and focus scrolling.
 Cross-document transitions activate only for a rendered opted-in header, not
@@ -73,10 +82,24 @@ $ran_admin_shell['color_scheme'] = 'inverse';
 ```
 
 Light retains the WordPress design-system colour tokens and their light
-fallbacks. Inverse supplies a shell-scoped navy surface with light foregrounds,
-borders, hover states and focus indicators. It does not change the rest of the
-WordPress dashboard or redefine public WordPress tokens. Typography, spacing,
-navigation behaviour and optional-input structure remain the same in both.
+fallbacks (`--ran-admin-shell-nav-indicator` uses
+`--wpds-color-stroke-interactive-neutral-strong`, falling back to `#6e6e6e`;
+`--ran-admin-shell-nav-hover-indicator` uses
+`--wpds-color-stroke-surface-neutral`, falling back to `#c3c4c7`). Inverse
+supplies a shell-scoped navy surface with light foregrounds, borders, hover
+states (`--ran-admin-shell-nav-hover-indicator: #73849e`) and focus indicators.
+Because no public WordPress or WPDS CSS custom property supplies the classic
+`wp-admin` page background (`#f0f0f1`), `.ran-admin-shell--inverse` binds
+`--ran-admin-shell-nav-indicator` to
+`var(--ran-admin-shell-page-surface, #f0f0f1)` so the active 2px underline forms
+an opaque notch matching the adjoining page surface rather than using
+transparency. Consumers with a different adjoining canvas colour can override
+`--ran-admin-shell-page-surface` on an ancestor scope or on the shell itself.
+Standalone `.ran-section-navigation--thin` tracks rendered outside the inverse
+banner keep `--wp-admin-theme-color` (`#3858e9`) and never inherit the banner's
+notch colour. Inverse does not change the rest of the WordPress dashboard or
+redefine public WordPress tokens. Typography, spacing, navigation behaviour and
+optional-input structure remain the same in both.
 
 The consumer supplies the appropriate `logo` asset for its chosen scheme.
 Images are not automatically colour-inverted. The preview uses matching dark
