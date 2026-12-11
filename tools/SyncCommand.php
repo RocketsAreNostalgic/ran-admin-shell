@@ -376,11 +376,12 @@ final class SyncCommand {
 			$packages = array_merge( $packages, $entries );
 		}
 
+		$matched = null;
 		foreach ( $packages as $package ) {
 			if ( ! $package instanceof \stdClass ) {
 				throw new \RuntimeException( 'composer.lock has invalid package entries.' );
 			}
-			if ( ! property_exists( $package, 'name' ) || self::PACKAGE_NAME !== $package->name ) {
+			if ( null !== $matched || ! property_exists( $package, 'name' ) || self::PACKAGE_NAME !== $package->name ) {
 				continue;
 			}
 			if ( ! property_exists( $package, 'version' ) || ! is_string( $package->version ) || '' === trim( $package->version ) ) {
@@ -409,10 +410,14 @@ final class SyncCommand {
 			if ( $immutable && ( 'git' !== $source_type || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $reference ) ) ) {
 				throw new \RuntimeException( 'Immutable verification requires a full Git source reference.' );
 			}
-			return array(
+			$matched = array(
 				'version'   => $version,
 				'reference' => $reference,
 			);
+		}
+
+		if ( null !== $matched ) {
+			return $matched;
 		}
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Internal standalone CLI exception data; the CLI reports it to STDERR, not HTML.

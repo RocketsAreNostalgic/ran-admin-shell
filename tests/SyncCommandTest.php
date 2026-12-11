@@ -334,6 +334,7 @@ final class SyncCommandTest extends TestCase {
 			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":null}]}',
 			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":{"type":null,"reference":"' . str_repeat( 'a', 40 ) . '"}}]}',
 			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":{"type":"git","reference":null}}]}',
+			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":{"type":"git","reference":"' . str_repeat( 'a', 40 ) . '"}},[]]}',
 		);
 
 		foreach ( $malformed_locks as $index => $lock_payload ) {
