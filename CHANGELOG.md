@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.2.0...v2.2.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* harden shell a11y contrast, focus rings, URLs and sync ([#55](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/55)) ([87d864b](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/87d864b2d4c1591f4a13e30804c1445094030b11))
+
 ## [2.2.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.1.1...v2.2.0) (2026-12-08)
 
 
