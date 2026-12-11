@@ -23,8 +23,8 @@
 		#6e6e6e
 	);
 	--ran-admin-shell-nav-hover-indicator: var(
-		--wpds-color-stroke-surface-neutral,
-		#c3c4c7
+		--wpds-color-stroke-surface-neutral-strong,
+		#8d8d8d
 	);
 	--ran-admin-shell-hover: var(
 		--wpds-color-background-interactive-neutral-weak-active,
@@ -150,6 +150,14 @@ body.admin-bar .ran-admin-shell {
 	padding: 10px var(--wpds-dimension-padding-2xl, 24px);
 }
 
+.ran-admin-shell__identity-group {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	min-inline-size: 0;
+}
+
 .ran-admin-shell__identity {
 	align-items: center;
 	display: flex;
@@ -235,7 +243,10 @@ body.admin-bar .ran-admin-shell {
 	color: var(--ran-admin-shell-action-text);
 }
 
-.ran-admin-shell--name-only .ran-admin-shell__identity,
+.ran-admin-shell--name-only
+	.ran-admin-shell__inner
+	> .ran-admin-shell__identity,
+.ran-admin-shell--name-only .ran-admin-shell__identity-group,
 .ran-admin-shell--name-only .ran-admin-shell__copy {
 	flex: 1 1 auto;
 }
@@ -282,7 +293,7 @@ body.admin-bar .ran-admin-shell {
 /* One opt-in track for the Shell and exported section navigation. */
 .ran-section-navigation {
 	--ran-section-indicator-size: 2px;
-	--ran-section-focus-inset: 10px;
+	--ran-section-focus-inset: 4px;
 	--ran-section-link-height: 48px;
 	--ran-section-link-weight: 400;
 	--ran-section-indicator-color: var(
@@ -357,7 +368,7 @@ body.admin-bar .ran-admin-shell {
 }
 
 .ran-admin-shell__breadcrumb a {
-	--ran-section-focus-inset: 10px;
+	--ran-section-focus-inset: 4px;
 	--ran-section-focus-color: var(--ran-admin-shell-focus);
 	position: relative;
 }
@@ -464,6 +475,11 @@ body.admin-bar .ran-admin-shell {
 	border-color: var(--ran-admin-shell-focus);
 }
 
+.ran-admin-shell .ran-admin-shell__identity:focus-visible {
+	border-radius: 2px;
+	outline-offset: 4px;
+}
+
 /* The frame is inside the link and remains visible during pointer activation. */
 .ran-section-navigation .ran-section-navigation__link:focus,
 .ran-admin-shell .ran-admin-shell__breadcrumb a:focus {
@@ -522,7 +538,7 @@ body.admin-bar .ran-admin-shell {
 		top: 46px;
 	}
 
-	body:not(.rtl) #wpwrap.wp-responsive-open #wpbody .ran-admin-shell {
+	#wpwrap.wp-responsive-open #wpbody .ran-admin-shell {
 		margin-inline-start: calc(180px - 16em);
 	}
 }

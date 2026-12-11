@@ -65,8 +65,7 @@ final class SyncCommand {
 		$provenance = self::provenance( $config, $resources );
 		self::atomic_write(
 			$config['provenance'],
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON preserves the standalone serialization flags and bytes without loading WordPress.
-			(string) json_encode( $provenance, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) . "\n",
+			self::encode_provenance( $provenance ),
 			$config['root']
 		);
 	}
@@ -97,8 +96,7 @@ final class SyncCommand {
 			self::assert_installed_metadata( $locked );
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON preserves the standalone serialization flags and bytes without loading WordPress.
-		$expected = (string) json_encode( self::provenance( $config, $resources ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) . "\n";
+		$expected = self::encode_provenance( self::provenance( $config, $resources ) );
 
 		if ( ! is_file( $config['provenance'] ) || is_link( $config['provenance'] ) ) {
 			return false;
@@ -148,7 +146,7 @@ final class SyncCommand {
 	 */
 	public static function load_configuration( $config_path ) {
 		$config_path = (string) $config_path;
-		if ( '' === $config_path || ! is_file( $config_path ) || is_link( $config_path ) ) {
+		if ( '' === $config_path || false !== strpos( $config_path, "\0" ) || ! is_file( $config_path ) || is_link( $config_path ) ) {
 			throw new \RuntimeException( 'Configuration file is missing or unsafe.' );
 		}
 
@@ -158,7 +156,11 @@ final class SyncCommand {
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact native file bytes for standalone configuration, immutable resource verification or isolated fixture evidence.
-		$data = json_decode( (string) file_get_contents( $config_path ), true );
+		$raw = file_get_contents( $config_path );
+		if ( false === $raw ) {
+			throw new \RuntimeException( 'Unable to read configuration file.' );
+		}
+		$data = json_decode( $raw, true );
 		if ( ! is_array( $data ) || 1 !== ( $data['schema'] ?? null ) ) {
 			throw new \RuntimeException( 'Configuration schema must be 1.' );
 		}
@@ -179,21 +181,7 @@ final class SyncCommand {
 			$paths['section_navigation'] = self::safe_destination( $root, $data['section_navigation'] );
 		}
 
-		$collision_paths = array_map(
-			static function ( $path ) {
-				return implode(
-					'/',
-					array_filter(
-						explode( '/', $path ),
-						static function ( $part ) {
-							return '' !== $part && '.' !== $part;
-						}
-					)
-				);
-			},
-			$paths
-		);
-		if ( count( $collision_paths ) !== count( array_unique( $collision_paths ) ) ) {
+		if ( count( $paths ) !== count( array_unique( $paths ) ) ) {
 			throw new \RuntimeException( 'Resource destinations must be unique.' );
 		}
 
@@ -201,19 +189,42 @@ final class SyncCommand {
 	}
 
 	/**
-	 * Resolve a safe consumer-owned destination.
+	 * Resolve and normalize a safe consumer-owned destination.
 	 *
 	 * @param string $root Consumer root.
-	 * @param mixed $relative Relative destination, converted to a string.
+	 * @param mixed  $relative Relative destination, converted to a string.
 	 * @return string
 	 */
 	private static function safe_destination( $root, $relative ) {
-		$relative = str_replace( '\\', '/', trim( (string) $relative ) );
-		if ( '' === $relative || '/' === $relative[0] || preg_match( '/^[A-Za-z]:\//', $relative ) || in_array( '..', explode( '/', $relative ), true ) ) {
+		$raw = (string) $relative;
+		if ( false !== strpos( $raw, "\0" ) ) {
 			throw new \RuntimeException( 'Resource destination must be a safe relative path.' );
 		}
 
-		$destination = $root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
+		$normalized = str_replace( '\\', '/', trim( $raw ) );
+		if ( '' === $normalized || '/' === $normalized[0] || '/' === substr( $normalized, -1 ) || 1 === preg_match( '/^[A-Za-z]:/', $normalized ) ) {
+			throw new \RuntimeException( 'Resource destination must be a safe relative path.' );
+		}
+
+		$raw_segments = explode( '/', $normalized );
+		$last_segment = end( $raw_segments );
+		if ( in_array( '..', $raw_segments, true ) || '.' === $last_segment || '' === $last_segment ) {
+			throw new \RuntimeException( 'Resource destination must be a safe relative path.' );
+		}
+
+		$segments = array_values(
+			array_filter(
+				$raw_segments,
+				static function ( $part ) {
+					return '' !== $part && '.' !== $part;
+				}
+			)
+		);
+		if ( array() === $segments ) {
+			throw new \RuntimeException( 'Resource destination must be a safe relative path.' );
+		}
+
+		$destination = $root . DIRECTORY_SEPARATOR . implode( DIRECTORY_SEPARATOR, $segments );
 		$current     = dirname( $destination );
 		$root_length = strlen( $root );
 		// phpcs:ignore Squiz.PHP.DisallowSizeFunctionsInLoops.Found -- Recheck the changing parent path length each iteration to preserve the traversal fence.
@@ -226,6 +237,10 @@ final class SyncCommand {
 
 		if ( is_link( $destination ) ) {
 			throw new \RuntimeException( 'Resource destination is a symbolic link.' );
+		}
+
+		if ( is_dir( $destination ) ) {
+			throw new \RuntimeException( 'Resource destination cannot be a directory.' );
 		}
 
 		return $destination;
@@ -260,8 +275,12 @@ final class SyncCommand {
 		$metadata = self::locked_metadata( $config['root'], false );
 		$files    = array();
 		foreach ( $resources as $destination => $source ) {
-			$relative           = str_replace( DIRECTORY_SEPARATOR, '/', substr( $destination, strlen( $config['root'] ) + 1 ) );
-			$files[ $relative ] = 'sha256:' . hash_file( 'sha256', $source );
+			$relative = str_replace( DIRECTORY_SEPARATOR, '/', substr( $destination, strlen( $config['root'] ) + 1 ) );
+			$hash     = hash_file( 'sha256', $source );
+			if ( false === $hash ) {
+				throw new \RuntimeException( 'Unable to hash a canonical package resource.' );
+			}
+			$files[ $relative ] = 'sha256:' . $hash;
 		}
 		ksort( $files );
 
@@ -272,6 +291,21 @@ final class SyncCommand {
 			'reference' => $metadata['reference'],
 			'files'     => $files,
 		);
+	}
+
+	/**
+	 * Encode deterministic provenance JSON.
+	 *
+	 * @param array{schema:int,package:string,version:string,reference:string,files:array<string,string>} $provenance Provenance payload.
+	 * @return string
+	 */
+	private static function encode_provenance( array $provenance ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON preserves the standalone serialization flags and bytes without loading WordPress.
+		$encoded = json_encode( $provenance, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+		if ( false === $encoded ) {
+			throw new \RuntimeException( 'Unable to encode provenance JSON.' );
+		}
+		return $encoded . "\n";
 	}
 
 	/**
@@ -294,7 +328,14 @@ final class SyncCommand {
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact native file bytes for standalone configuration, immutable resource verification or isolated fixture evidence.
-		$lock = json_decode( (string) file_get_contents( $lock_path ), true );
+		$raw = file_get_contents( $lock_path );
+		if ( false === $raw ) {
+			throw new \RuntimeException( 'Unable to read composer.lock.' );
+		}
+		$lock = json_decode( $raw, true );
+		if ( ! is_array( $lock ) ) {
+			throw new \RuntimeException( 'composer.lock is not valid JSON.' );
+		}
 		foreach ( array_merge( $lock['packages'] ?? array(), $lock['packages-dev'] ?? array() ) as $package ) {
 			if ( self::PACKAGE_NAME !== ( $package['name'] ?? '' ) ) {
 				continue;
@@ -348,7 +389,11 @@ final class SyncCommand {
 			throw new \RuntimeException( 'Canonical package resource is missing.' );
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact native file bytes for standalone configuration, immutable resource verification or isolated fixture evidence.
-		self::atomic_write( $destination, (string) file_get_contents( $source ), $root );
+		$contents = file_get_contents( $source );
+		if ( false === $contents ) {
+			throw new \RuntimeException( 'Unable to read a canonical package resource.' );
+		}
+		self::atomic_write( $destination, $contents, $root );
 	}
 
 	/**
@@ -370,8 +415,9 @@ final class SyncCommand {
 		if ( false === $temporary ) {
 			throw new \RuntimeException( 'Unable to create a temporary resource file.' );
 		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.WP.AlternativeFunctions.rename_rename -- Write exact bytes to the owned native temporary/fixture path; preserve filesystem and distribution observations. Native same-directory rename is the atomic resource replacement boundary.
-		if ( false === file_put_contents( $temporary, $contents ) || ! rename( $temporary, $destination ) ) {
+		$mode = 0644 & ~umask();
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.rename_rename -- Write exact bytes, set umask-aware readable mode and atomically replace the owned native resource path without WordPress filesystem initialization.
+		if ( false === file_put_contents( $temporary, $contents ) || ! chmod( $temporary, $mode ) || ! rename( $temporary, $destination ) ) {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.unlink_unlink -- Best-effort removal of the owned temporary file preserves the original replacement failure. Remove owned native fixture/temporary entries with the existing link and cleanup boundaries.
 			@unlink( $temporary );
 			throw new \RuntimeException( 'Unable to replace a synchronized resource.' );

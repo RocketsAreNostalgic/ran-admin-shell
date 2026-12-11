@@ -61,7 +61,7 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringNotContainsString( '__version', $html );
 	}
 
-	/** A home destination makes the complete identity one native link. */
+	/** A home destination links identity copy/logo while keeping version metadata and actions separate. */
 	public function test_home_url_links_the_identity_and_keeps_actions_separate(): void {
 		$args = array(
 			'name'      => 'Example',
@@ -88,13 +88,26 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringContainsString( 'class="ran-admin-shell__logo"', $link[2] );
 		$this->assertStringContainsString( '<h1 class="ran-admin-shell__title">Example</h1>', $link[2] );
 		$this->assertStringContainsString( '>Publisher</p>', $link[2] );
-		$this->assertStringContainsString( '>1.2.3</span>', $link[2] );
+		$this->assertStringNotContainsString( 'ran-admin-shell__version', $link[2] );
+		$this->assertStringNotContainsString( '1.2.3', $link[2] );
 		$this->assertStringNotContainsString( '<a ', $link[2] );
+		$this->assertStringContainsString( '<div class="ran-admin-shell__identity-group">', $html );
+		$this->assertStringContainsString( '<span class="ran-admin-shell__version">1.2.3</span>', $html );
 		$this->assertSame( 2, substr_count( $html, '<a ' ) );
+
+		$without_version = $args;
+		unset( $without_version['version'] );
+		$without_version_html = $this->render( $without_version );
+		$this->assertStringNotContainsString( 'ran-admin-shell__identity-group', $without_version_html );
+		$this->assertStringNotContainsString( 'ran-admin-shell__version', $without_version_html );
+		$this->assertStringContainsString( '<a class="ran-admin-shell__identity"', $without_version_html );
+
 		foreach ( array( '', 'javascript:alert(1)' ) as $url ) {
 			$args['home_url'] = $url;
 			$html             = $this->render( $args );
+			$this->assertStringNotContainsString( 'ran-admin-shell__identity-group', $html );
 			$this->assertStringContainsString( '<div class="ran-admin-shell__identity">', $html );
+			$this->assertStringContainsString( '<span class="ran-admin-shell__version">1.2.3</span>', $html );
 			$this->assertSame( 1, substr_count( $html, '<a ' ) );
 		}
 	}
@@ -218,6 +231,77 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringNotContainsString( '__background', $html );
 		$this->assertStringNotContainsString( '__navigation', $html );
 		$this->assertStringNotContainsString( '__actions', $html );
+	}
+
+	/** Blocked URLs fail closed across images, navigation and actions without emitting empty attributes. */
+	public function test_blocked_urls_fail_closed_across_optional_media_navigation_and_actions(): void {
+		foreach ( array( 'javascript:alert(1)', 'data:text/html,test', '  javascript:alert(1)  ', '   ' ) as $blocked ) {
+			$html = $this->render(
+				array(
+					'name'       => 'Example',
+					'logo'       => array(
+						'url'    => $blocked,
+						'width'  => 32,
+						'height' => 32,
+					),
+					'background' => array(
+						'url'    => $blocked,
+						'width'  => 1600,
+						'height' => 400,
+					),
+					'navigation' => array(
+						array(
+							'label'   => 'Blocked section',
+							'url'     => $blocked,
+							'current' => true,
+						),
+					),
+					'actions'    => array(
+						array(
+							'label' => 'Blocked action',
+							'url'   => $blocked,
+						),
+					),
+				)
+			);
+			$this->assertStringNotContainsString( '__logo', $html );
+			$this->assertStringNotContainsString( '__background', $html );
+			$this->assertStringNotContainsString( '__navigation', $html );
+			$this->assertStringNotContainsString( '__actions', $html );
+			$this->assertStringNotContainsString( 'src=""', $html );
+			$this->assertStringNotContainsString( 'href=""', $html );
+		}
+
+		$mixed = $this->render(
+			array(
+				'name'       => 'Example',
+				'navigation' => array(
+					array(
+						'label' => 'Blocked',
+						'url'   => 'javascript:alert(1)',
+					),
+					array(
+						'label'   => 'Valid',
+						'url'     => '  /valid-section  ',
+						'current' => true,
+					),
+				),
+				'actions'    => array(
+					array(
+						'label' => 'Blocked',
+						'url'   => 'data:text/html,bad',
+					),
+					array(
+						'label' => 'Support',
+						'url'   => '  /support  ',
+					),
+				),
+			)
+		);
+		$this->assertStringNotContainsString( 'Blocked', $mixed );
+		$this->assertStringContainsString( 'href="/valid-section"', $mixed );
+		$this->assertStringContainsString( 'href="/support"', $mixed );
+		$this->assertStringNotContainsString( 'href=""', $mixed );
 	}
 
 	/** A missing required name renders nothing. */

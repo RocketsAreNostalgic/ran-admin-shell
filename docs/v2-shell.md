@@ -11,8 +11,9 @@ the shell without replacing destination links with tab widgets.
 Only `name` is required. The existing `strapline` supplies the optional publisher
 line; logo, version, actions and decorative background remain independent.
 When `home_url` supplies a usable destination, one native link wraps the
-identity, including its heading, optional logo, strapline and version. Actions
-and section links remain separate. An absent or blocked URL leaves plain text.
+identity heading, optional logo and strapline while non-link version metadata
+stays outside the link. Actions and section links remain separate. An absent or
+blocked URL leaves plain text.
 
 ```php
 $ran_admin_shell = array(
@@ -85,7 +86,7 @@ Light retains the WordPress design-system colour tokens and their light
 fallbacks (`--ran-admin-shell-nav-indicator` uses
 `--wpds-color-stroke-interactive-neutral-strong`, falling back to `#6e6e6e`;
 `--ran-admin-shell-nav-hover-indicator` uses
-`--wpds-color-stroke-surface-neutral`, falling back to `#c3c4c7`). Inverse
+`--wpds-color-stroke-surface-neutral-strong`, falling back to `#8d8d8d`). Inverse
 supplies a shell-scoped navy surface with light foregrounds, borders, hover
 states (`--ran-admin-shell-nav-hover-indicator: #73849e`) and focus indicators.
 Because no public WordPress or WPDS CSS custom property supplies the classic
