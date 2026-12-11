@@ -81,8 +81,9 @@ All optional URL inputs (`home_url`, `logo`, `background`, `navigation`,
 root-relative `/...` paths, `#fragment` links, or `admin.php?...` / `?query`
 URLs with any `:` inside query values percent-encoded (`%3A`). Real WordPress
 `esc_url()` returns `''` for `?query` or `admin.php?...` URLs containing an
-unencoded `:` (causing optional items to fail closed and breadcrumbs to fall
-back) and prefixes dot-relative `./...` paths with `http://`.
+unencoded `:` when no root-relative `/` precedes `?` (treating the prefix before
+`:` as a disallowed protocol, so optional items fail closed and breadcrumbs fall
+back), and prefixes dot-relative `./...` paths with `http://`.
 
 ## Colour schemes
 

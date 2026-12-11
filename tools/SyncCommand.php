@@ -187,7 +187,12 @@ final class SyncCommand {
 			$paths['section_navigation'] = self::safe_destination( $root, $data['section_navigation'] );
 		}
 
-		$folded = array_map( 'strtolower', $paths );
+		$folded = array_map(
+			static function ( $path ) {
+				return strtr( $path, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz' );
+			},
+			$paths
+		);
 		if ( count( $folded ) !== count( array_unique( $folded ) ) ) {
 			throw new \RuntimeException( 'Resource destinations must be unique.' );
 		}
@@ -354,41 +359,51 @@ final class SyncCommand {
 		if ( false === $raw ) {
 			throw new \RuntimeException( 'Unable to read composer.lock.' );
 		}
-		$lock = json_decode( $raw, true );
-		if ( ! is_array( $lock ) ) {
+		$lock = json_decode( $raw, false );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! $lock instanceof \stdClass ) {
 			throw new \RuntimeException( 'composer.lock is not valid JSON.' );
 		}
-		$packages     = $lock['packages'] ?? array();
-		$packages_dev = $lock['packages-dev'] ?? array();
-		if ( ! is_array( $packages ) || ! is_array( $packages_dev ) ) {
-			throw new \RuntimeException( 'composer.lock has invalid package entries.' );
-		}
 
-		foreach ( array_merge( $packages, $packages_dev ) as $package ) {
-			if ( ! is_array( $package ) || self::PACKAGE_NAME !== ( $package['name'] ?? '' ) ) {
+		$packages = array();
+		foreach ( array( 'packages', 'packages-dev' ) as $section ) {
+			if ( ! property_exists( $lock, $section ) ) {
 				continue;
 			}
-			if ( ! isset( $package['version'] ) || ! is_string( $package['version'] ) || '' === trim( $package['version'] ) ) {
+			$entries = $lock->{$section};
+			if ( ! is_array( $entries ) ) {
+				throw new \RuntimeException( 'composer.lock has invalid package entries.' );
+			}
+			$packages = array_merge( $packages, $entries );
+		}
+
+		foreach ( $packages as $package ) {
+			if ( ! $package instanceof \stdClass ) {
+				throw new \RuntimeException( 'composer.lock has invalid package entries.' );
+			}
+			if ( ! property_exists( $package, 'name' ) || self::PACKAGE_NAME !== $package->name ) {
+				continue;
+			}
+			if ( ! property_exists( $package, 'version' ) || ! is_string( $package->version ) || '' === trim( $package->version ) ) {
 				throw new \RuntimeException( 'composer.lock has an invalid package version.' );
 			}
-			$version     = $package['version'];
+			$version     = $package->version;
 			$source_type = '';
 			$reference   = '';
-			if ( array_key_exists( 'source', $package ) && null !== $package['source'] ) {
-				if ( ! is_array( $package['source'] ) ) {
+			if ( property_exists( $package, 'source' ) ) {
+				if ( ! $package->source instanceof \stdClass ) {
 					throw new \RuntimeException( 'composer.lock has invalid source metadata.' );
 				}
-				if ( array_key_exists( 'type', $package['source'] ) && null !== $package['source']['type'] ) {
-					if ( ! is_string( $package['source']['type'] ) ) {
+				if ( property_exists( $package->source, 'type' ) ) {
+					if ( ! is_string( $package->source->type ) ) {
 						throw new \RuntimeException( 'composer.lock has invalid source metadata.' );
 					}
-					$source_type = $package['source']['type'];
+					$source_type = $package->source->type;
 				}
-				if ( array_key_exists( 'reference', $package['source'] ) && null !== $package['source']['reference'] ) {
-					if ( ! is_string( $package['source']['reference'] ) ) {
+				if ( property_exists( $package->source, 'reference' ) ) {
+					if ( ! is_string( $package->source->reference ) ) {
 						throw new \RuntimeException( 'composer.lock has an invalid source reference.' );
 					}
-					$reference = $package['source']['reference'];
+					$reference = $package->source->reference;
 				}
 			}
 			if ( $immutable && ( 'git' !== $source_type || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $reference ) ) ) {

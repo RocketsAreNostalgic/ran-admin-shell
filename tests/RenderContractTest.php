@@ -328,6 +328,10 @@ final class RenderContractTest extends TestCase {
 						'url'   => '?page=ran&return=https://example.org/',
 					),
 					array(
+						'label' => 'Unencoded admin query',
+						'url'   => 'admin.php?page=ran&return=https://example.org/',
+					),
+					array(
 						'label' => 'Disallowed scheme',
 						'url'   => 'vbscript:alert(1)',
 					),
@@ -352,10 +356,11 @@ final class RenderContractTest extends TestCase {
 			)
 		);
 
-		// Unencoded ':' in a query-only URL is rejected by real WordPress esc_url().
+		// Unencoded ':' in a query-only or admin.php?... URL is rejected by real WordPress esc_url().
 		$this->assertStringContainsString( '<div class="ran-admin-shell__identity">', $html );
 		$this->assertStringNotContainsString( '__breadcrumbs', $html );
 		$this->assertStringNotContainsString( 'Unencoded query', $html );
+		$this->assertStringNotContainsString( 'Unencoded admin query', $html );
 		$this->assertStringNotContainsString( 'Disallowed scheme', $html );
 		$this->assertStringNotContainsString( 'href=""', $html );
 		// Valid WordPress URL forms render cleanly, and dot-relative paths match real esc_url() prefixing.
