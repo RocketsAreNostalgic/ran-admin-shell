@@ -110,7 +110,9 @@ final class SyncCommandTest extends TestCase {
 	public function test_optional_destination_rejects_unsafe_values(): void {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_symlink -- Create a link inside the owned fixture to exercise the destination fence.
 		symlink( $this->root . '/outside', $this->root . '/linked' );
-		foreach ( array( null, array(), '', '../outside.js', 'assets/./ran-admin-shell.css', 'linked/navigation.js' ) as $value ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create an owned directory to verify directory destinations are rejected.
+		mkdir( $this->root . '/existing-dir', 0777, true );
+		foreach ( array( null, array(), '', '.', './', 'assets/.', 'assets/', 'assets/nav.js/', '../outside.js', 'C:nav.js', "assets/nav\0.js", "assets/nav.js\0", 'assets/./ran-admin-shell.css', 'linked/navigation.js', 'existing-dir' ) as $value ) {
 			$this->write_optional_configuration( $value );
 			try {
 				$this->load_configuration();
@@ -118,6 +120,351 @@ final class SyncCommandTest extends TestCase {
 			} catch ( RuntimeException $error ) {
 				$this->assertNotSame( '', $error->getMessage() );
 			}
+		}
+	}
+
+	/** Leading ./ and redundant slashes normalize before writing provenance. */
+	public function test_safe_destination_normalizes_relative_segments_for_provenance(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the owned isolated configuration fixture.
+		file_put_contents(
+			$this->root . '/ran-admin-shell.json',
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON writes the standalone configuration fixture.
+			json_encode(
+				array(
+					'schema'             => 1,
+					'php'                => './includes/generated/ran-admin-shell.php',
+					'css'                => 'assets//ran-admin-shell.css',
+					'provenance'         => './includes/./generated/ran-admin-shell.provenance.json',
+					'section_navigation' => './assets/./section-navigation.js',
+				)
+			)
+		);
+
+		$config = $this->load_configuration();
+		$this->assertSame( $config['root'] . '/includes/generated/ran-admin-shell.php', $config['php'] );
+		$this->assertSame( $config['root'] . '/assets/ran-admin-shell.css', $config['css'] );
+		$this->assertSame( $config['root'] . '/assets/section-navigation.js', $config['section_navigation'] ?? null );
+
+		SyncCommand::sync( $config );
+		$this->assertTrue( SyncCommand::check( $config ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Inspect exact owned provenance bytes.
+		$provenance = json_decode( (string) file_get_contents( $config['provenance'] ), true );
+		$this->assertSame(
+			array(
+				'assets/ran-admin-shell.css',
+				'assets/section-navigation.js',
+				'includes/generated/ran-admin-shell.php',
+			),
+			array_keys( $provenance['files'] )
+		);
+	}
+
+	/** Synchronized resources receive umask-aware 0644 permissions rather than tempnam 0600. */
+	public function test_atomic_write_applies_umask_aware_readable_permissions(): void {
+		$this->write_optional_configuration( 'assets/section-navigation.js' );
+		$config             = $this->load_configuration();
+		$section_navigation = $config['section_navigation'] ?? '';
+		$this->assertNotSame( '', $section_navigation );
+		$targets        = array(
+			'php'                => $config['php'],
+			'css'                => $config['css'],
+			'provenance'         => $config['provenance'],
+			'section_navigation' => $section_navigation,
+		);
+		$previous_umask = umask( 0022 );
+		try {
+			SyncCommand::sync( $config );
+			foreach ( $targets as $key => $path ) {
+				clearstatcache( true, $path );
+				$perms = fileperms( $path );
+				$this->assertIsInt( $perms );
+				$this->assertSame( 0644, $perms & 0777, $key );
+			}
+
+			umask( 0027 );
+			SyncCommand::sync( $config );
+			foreach ( $targets as $key => $path ) {
+				clearstatcache( true, $path );
+				$perms = fileperms( $path );
+				$this->assertIsInt( $perms );
+				$this->assertSame( 0640, $perms & 0777, $key );
+			}
+		} finally {
+			umask( $previous_umask );
+		}
+	}
+
+	/** Case-insensitive and hard-linked destination collisions fail before any write. */
+	public function test_case_insensitive_and_hardlink_destination_collisions_prevent_partial_writes(): void {
+		$this->write_optional_configuration( 'assets/RAN-ADMIN-SHELL.CSS' );
+		$this->assertSame(
+			2,
+			SyncCommand::main( array( 'ran-admin-shell', 'sync', '--config=' . $this->root . '/ran-admin-shell.json' ) )
+		);
+		$this->assertFileDoesNotExist( $this->root . '/includes/generated/ran-admin-shell.php' );
+		$this->assertFileDoesNotExist( $this->root . '/assets/ran-admin-shell.css' );
+		$this->assertFileDoesNotExist( $this->root . '/includes/generated/ran-admin-shell.provenance.json' );
+
+		// Pre-existing synced resources remain untouched when a later config introduces a case collision.
+		$this->write_optional_configuration( 'assets/section-navigation.js' );
+		$valid = $this->load_configuration();
+		SyncCommand::sync( $valid );
+		$before_php = hash_file( 'sha256', $valid['php'] );
+		$before_css = hash_file( 'sha256', $valid['css'] );
+
+		$this->write_optional_configuration( 'assets/RAN-ADMIN-SHELL.CSS' );
+		try {
+			$this->load_configuration();
+			$this->fail( 'Case-insensitive destination collision was accepted.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'Resource destinations must be unique.', $error->getMessage() );
+		}
+		$this->assertSame( $before_php, hash_file( 'sha256', $valid['php'] ) );
+		$this->assertSame( $before_css, hash_file( 'sha256', $valid['css'] ) );
+
+		// Hard-linked existing files resolving to the same (dev, ino) are also rejected.
+		$hardlink = $this->root . '/assets/aliased-navigation.js';
+		if ( @link( $valid['css'], $hardlink ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hard links may be unsupported on some filesystems; skip only that sub-check if unavailable.
+			$this->write_optional_configuration( 'assets/aliased-navigation.js' );
+			try {
+				$this->load_configuration();
+				$this->fail( 'Hard-linked destination collision was accepted.' );
+			} catch ( RuntimeException $error ) {
+				$this->assertSame( 'Resource destinations must be unique.', $error->getMessage() );
+			}
+		}
+	}
+
+	/** Invalid or malformed composer.lock metadata fails before replacing any generated resource. */
+	public function test_invalid_or_malformed_composer_lock_fails_before_writing_resources(): void {
+		$this->write_optional_configuration( 'assets/section-navigation.js' );
+		$config = $this->load_configuration();
+		SyncCommand::sync( $config );
+		$section_navigation = $config['section_navigation'] ?? '';
+		$this->assertNotSame( '', $section_navigation );
+
+		// Modify existing generated assets so any premature overwrite would change their digests.
+		$sentinel_paths = array(
+			'php'                => $config['php'],
+			'css'                => $config['css'],
+			'section_navigation' => $section_navigation,
+			'provenance'         => $config['provenance'],
+		);
+		foreach ( $sentinel_paths as $path ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Stamp owned fixture destinations to detect premature writes before lock validation.
+			file_put_contents( $path, "sentinel\n" );
+		}
+		$before = array();
+		foreach ( $sentinel_paths as $key => $path ) {
+			$before[ $key ] = hash_file( 'sha256', $path );
+		}
+
+		$malformed_locks = array(
+			'{invalid',
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => array( '1.0.0' ),
+							'source'  => array(
+								'type'      => 'git',
+								'reference' => str_repeat( 'a', 40 ),
+							),
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => '   ',
+							'source'  => array(
+								'type'      => 'git',
+								'reference' => str_repeat( 'a', 40 ),
+							),
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => '2.2.0',
+							'source'  => array(
+								'type'      => 'git',
+								'reference' => array( str_repeat( 'a', 40 ) ),
+							),
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => '2.2.0',
+							'source'  => 'not-an-object',
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => 'not-an-array',
+					'packages-dev' => array(),
+				)
+			),
+			'{"packages":null,"packages-dev":[]}',
+			'{"packages":{},"packages-dev":[]}',
+			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":null}]}',
+			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":{"type":null,"reference":"' . str_repeat( 'a', 40 ) . '"}}]}',
+			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":{"type":"git","reference":null}}]}',
+			'{"packages":[],"packages-dev":[{"name":"ran/admin-shell","version":"2.2.0","source":{"type":"git","reference":"' . str_repeat( 'a', 40 ) . '"}},[]]}',
+		);
+
+		foreach ( $malformed_locks as $index => $lock_payload ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write controlled malformed lock fixture to test pre-write failure.
+			file_put_contents( $this->root . '/composer.lock', $lock_payload );
+			try {
+				SyncCommand::sync( $config );
+				$this->fail( 'Malformed composer.lock fixture #' . $index . ' was accepted.' );
+			} catch ( RuntimeException $error ) {
+				$this->assertNotSame( '', $error->getMessage() );
+			}
+			foreach ( $sentinel_paths as $key => $path ) {
+				$this->assertSame( $before[ $key ], hash_file( 'sha256', $path ), "Fixture #$index modified $key before lock validation" );
+			}
+		}
+	}
+
+	/** Configuration and lock read/parse failures and NUL config paths fail explicitly. */
+	public function test_read_and_parse_failures_fail_explicitly(): void {
+		try {
+			SyncCommand::load_configuration( $this->root . "/ran-admin-shell.json\0" );
+			$this->fail( 'NUL byte in configuration path was accepted.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'Configuration file is missing or unsafe.', $error->getMessage() );
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write deliberately invalid JSON to verify lock parsing fails closed.
+		file_put_contents( $this->root . '/composer.lock', '{invalid' );
+		$config = $this->load_configuration();
+		try {
+			SyncCommand::sync( $config );
+			$this->fail( 'Invalid composer.lock JSON was accepted.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'composer.lock is not valid JSON.', $error->getMessage() );
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restrict owned fixture permissions to verify explicit read failure.
+		chmod( $this->root . '/ran-admin-shell.json', 0000 );
+		try {
+			clearstatcache( true, $this->root . '/ran-admin-shell.json' );
+			if ( ! is_readable( $this->root . '/ran-admin-shell.json' ) ) {
+				$log = $this->root . '/unreadable-config.log';
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Run the real CLI against an unreadable owned configuration fixture.
+				$process = proc_open(
+					array( PHP_BINARY, dirname( __DIR__ ) . '/bin/ran-admin-shell', 'check', '--config=' . $this->root . '/ran-admin-shell.json' ),
+					array( array( 'pipe', 'r' ), array( 'file', $log, 'w' ), array( 'file', $log, 'a' ) ),
+					$pipes
+				);
+				$this->assertIsResource( $process );
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the owned subprocess input pipe before observing process completion.
+				fclose( $pipes[0] );
+				$this->assertSame( 2, proc_close( $process ) );
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the owned process log after completion to verify error output.
+				$output = file_get_contents( $log );
+				$this->assertIsString( $output );
+				$this->assertStringContainsString( 'Unable to read configuration file.', $output );
+			}
+		} finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore owned fixture permissions before cleanup.
+			chmod( $this->root . '/ran-admin-shell.json', 0644 );
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restrict owned composer.lock permissions to verify explicit read failure.
+		chmod( $this->root . '/composer.lock', 0000 );
+		try {
+			clearstatcache( true, $this->root . '/composer.lock' );
+			if ( ! is_readable( $this->root . '/composer.lock' ) ) {
+				$log = $this->root . '/unreadable-lock.log';
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Run the real CLI against an unreadable owned composer.lock fixture.
+				$process = proc_open(
+					array( PHP_BINARY, dirname( __DIR__ ) . '/bin/ran-admin-shell', 'sync', '--config=' . $this->root . '/ran-admin-shell.json' ),
+					array( array( 'pipe', 'r' ), array( 'file', $log, 'w' ), array( 'file', $log, 'a' ) ),
+					$pipes
+				);
+				$this->assertIsResource( $process );
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the owned subprocess input pipe before observing process completion.
+				fclose( $pipes[0] );
+				$this->assertSame( 2, proc_close( $process ) );
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the owned process log after completion to verify error output.
+				$output = file_get_contents( $log );
+				$this->assertIsString( $output );
+				$this->assertStringContainsString( 'Unable to read composer.lock.', $output );
+			}
+		} finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore owned composer.lock permissions before cleanup.
+			chmod( $this->root . '/composer.lock', 0644 );
+		}
+	}
+
+	/** Unreadable canonical resources fail sync explicitly without truncating consumer assets. */
+	public function test_unreadable_canonical_resource_fails_sync_without_truncating_consumer_bytes(): void {
+		$config = $this->load_configuration();
+		SyncCommand::sync( $config );
+		$before  = hash_file( 'sha256', $config['php'] );
+		$package = $this->root . '/unreadable-package';
+		foreach ( array( 'bin', 'tools', 'resources' ) as $directory ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create owned isolated package mirror to exercise canonical read failure.
+			mkdir( $package . '/' . $directory, 0777, true );
+		}
+		copy( dirname( __DIR__ ) . '/tools/SyncCommand.php', $package . '/tools/SyncCommand.php' );
+		copy( dirname( __DIR__ ) . '/bin/ran-admin-shell', $package . '/bin/ran-admin-shell' );
+		copy( dirname( __DIR__ ) . '/resources/admin-shell.php', $package . '/resources/admin-shell.php' );
+		copy( dirname( __DIR__ ) . '/resources/admin-shell.css', $package . '/resources/admin-shell.css' );
+		$unreadable = $package . '/resources/admin-shell.php';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Make the mirrored canonical resource unreadable to verify atomic_copy fails closed.
+		chmod( $unreadable, 0000 );
+		try {
+			clearstatcache( true, $unreadable );
+			if ( is_readable( $unreadable ) ) {
+				$this->markTestSkipped( 'Filesystem permits reading mode-0000 files.' );
+			}
+			$log = $this->root . '/unreadable-sync.log';
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Run the exact CLI in the owned mirror to verify non-truncating sync failure.
+			$process = proc_open(
+				array( PHP_BINARY, $package . '/bin/ran-admin-shell', 'sync', '--config=' . $this->root . '/ran-admin-shell.json' ),
+				array( array( 'pipe', 'r' ), array( 'file', $log, 'w' ), array( 'file', $log, 'a' ) ),
+				$pipes
+			);
+			$this->assertIsResource( $process );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the owned subprocess input pipe before observing process completion.
+			fclose( $pipes[0] );
+			$this->assertSame( 2, proc_close( $process ) );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the owned process log after completion to verify error output.
+			$output = file_get_contents( $log );
+			$this->assertIsString( $output );
+			$this->assertStringContainsString( 'Unable to read a canonical package resource.', $output );
+			$this->assertSame( $before, hash_file( 'sha256', $config['php'] ) );
+		} finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restore mirrored file permissions before tearDown removes the fixture tree.
+			chmod( $unreadable, 0644 );
 		}
 	}
 

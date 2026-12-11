@@ -27,16 +27,35 @@ if ( ! function_exists( 'esc_attr' ) ) {
 
 if ( ! function_exists( 'esc_url' ) ) {
 	/**
+	 * Model WordPress core esc_url() protocol filtering and relative-URL rules.
+	 *
 	 * @param mixed $value Synthetic escaping input, converted to a string.
 	 * @return string
 	 */
 	function esc_url( $value ) {
-		$value = filter_var( (string) $value, FILTER_SANITIZE_URL );
-		// Model WordPress rejection of the blocked schemes exercised by the renderer tests.
-		if ( preg_match( '/^(?:javascript|data):/i', (string) $value ) ) {
+		$url = (string) $value;
+		if ( '' === $url ) {
 			return '';
 		}
-		return esc_attr( (string) $value );
+		$url = str_replace( ' ', '%20', ltrim( $url ) );
+		$url = (string) preg_replace( '|[^a-z0-9-~+_.?#=!&;,/:%@$\|*\'()\[\]\\x80-\\xff]|i', '', $url );
+		if ( '' === $url ) {
+			return '';
+		}
+		$url = str_replace( ';//', '://', $url );
+		if ( false === strpos( $url, ':' )
+			&& ! in_array( $url[0], array( '/', '#', '?' ), true )
+			&& 1 !== preg_match( '/^[a-z0-9-]+?\.php/i', $url )
+		) {
+			$url = 'http://' . $url;
+		}
+		if ( '/' !== $url[0] && 1 === preg_match( '/^([^:]+):/i', $url, $match ) && 1 !== preg_match( '%/\?%', $match[1] ) ) {
+			$allowed = array( 'http', 'https', 'ftp', 'ftps', 'mailto', 'news', 'irc', 'irc6', 'ircs', 'gopher', 'nntp', 'feed', 'telnet', 'mms', 'rtsp', 'sms', 'svn', 'tel', 'fax', 'xmpp', 'webcal', 'urn' );
+			if ( ! in_array( strtolower( trim( $match[1] ) ), $allowed, true ) ) {
+				return '';
+			}
+		}
+		return esc_attr( $url );
 	}
 }
 

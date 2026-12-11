@@ -61,7 +61,7 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringNotContainsString( '__version', $html );
 	}
 
-	/** A home destination makes the complete identity one native link. */
+	/** A home destination links identity copy/logo while keeping version metadata and actions separate. */
 	public function test_home_url_links_the_identity_and_keeps_actions_separate(): void {
 		$args = array(
 			'name'      => 'Example',
@@ -88,13 +88,26 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringContainsString( 'class="ran-admin-shell__logo"', $link[2] );
 		$this->assertStringContainsString( '<h1 class="ran-admin-shell__title">Example</h1>', $link[2] );
 		$this->assertStringContainsString( '>Publisher</p>', $link[2] );
-		$this->assertStringContainsString( '>1.2.3</span>', $link[2] );
+		$this->assertStringNotContainsString( 'ran-admin-shell__version', $link[2] );
+		$this->assertStringNotContainsString( '1.2.3', $link[2] );
 		$this->assertStringNotContainsString( '<a ', $link[2] );
+		$this->assertStringContainsString( '<div class="ran-admin-shell__identity-group">', $html );
+		$this->assertStringContainsString( '<span class="ran-admin-shell__version">1.2.3</span>', $html );
 		$this->assertSame( 2, substr_count( $html, '<a ' ) );
+
+		$without_version = $args;
+		unset( $without_version['version'] );
+		$without_version_html = $this->render( $without_version );
+		$this->assertStringNotContainsString( 'ran-admin-shell__identity-group', $without_version_html );
+		$this->assertStringNotContainsString( 'ran-admin-shell__version', $without_version_html );
+		$this->assertStringContainsString( '<a class="ran-admin-shell__identity"', $without_version_html );
+
 		foreach ( array( '', 'javascript:alert(1)' ) as $url ) {
 			$args['home_url'] = $url;
 			$html             = $this->render( $args );
+			$this->assertStringNotContainsString( 'ran-admin-shell__identity-group', $html );
 			$this->assertStringContainsString( '<div class="ran-admin-shell__identity">', $html );
+			$this->assertStringContainsString( '<span class="ran-admin-shell__version">1.2.3</span>', $html );
 			$this->assertSame( 1, substr_count( $html, '<a ' ) );
 		}
 	}
@@ -218,6 +231,144 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringNotContainsString( '__background', $html );
 		$this->assertStringNotContainsString( '__navigation', $html );
 		$this->assertStringNotContainsString( '__actions', $html );
+	}
+
+	/** Blocked URLs fail closed across images, navigation and actions without emitting empty attributes. */
+	public function test_blocked_urls_fail_closed_across_optional_media_navigation_and_actions(): void {
+		foreach ( array( 'javascript:alert(1)', 'data:text/html,test', '  javascript:alert(1)  ', '   ' ) as $blocked ) {
+			$html = $this->render(
+				array(
+					'name'       => 'Example',
+					'logo'       => array(
+						'url'    => $blocked,
+						'width'  => 32,
+						'height' => 32,
+					),
+					'background' => array(
+						'url'    => $blocked,
+						'width'  => 1600,
+						'height' => 400,
+					),
+					'navigation' => array(
+						array(
+							'label'   => 'Blocked section',
+							'url'     => $blocked,
+							'current' => true,
+						),
+					),
+					'actions'    => array(
+						array(
+							'label' => 'Blocked action',
+							'url'   => $blocked,
+						),
+					),
+				)
+			);
+			$this->assertStringNotContainsString( '__logo', $html );
+			$this->assertStringNotContainsString( '__background', $html );
+			$this->assertStringNotContainsString( '__navigation', $html );
+			$this->assertStringNotContainsString( '__actions', $html );
+			$this->assertStringNotContainsString( 'src=""', $html );
+			$this->assertStringNotContainsString( 'href=""', $html );
+		}
+
+		$mixed = $this->render(
+			array(
+				'name'       => 'Example',
+				'navigation' => array(
+					array(
+						'label' => 'Blocked',
+						'url'   => 'javascript:alert(1)',
+					),
+					array(
+						'label'   => 'Valid',
+						'url'     => '  /valid-section  ',
+						'current' => true,
+					),
+				),
+				'actions'    => array(
+					array(
+						'label' => 'Blocked',
+						'url'   => 'data:text/html,bad',
+					),
+					array(
+						'label' => 'Support',
+						'url'   => '  /support  ',
+					),
+				),
+			)
+		);
+		$this->assertStringNotContainsString( 'Blocked', $mixed );
+		$this->assertStringContainsString( 'href="/valid-section"', $mixed );
+		$this->assertStringContainsString( 'href="/support"', $mixed );
+		$this->assertStringNotContainsString( 'href=""', $mixed );
+	}
+
+	/** WordPress esc_url() relative, query-colon and protocol rules behave consistently across shell links. */
+	public function test_esc_url_relative_query_and_protocol_edge_cases(): void {
+		$html = $this->render(
+			array(
+				'name'        => 'Example',
+				'home_url'    => '?page=ran&return=https://example.org/',
+				'logo'        => array(
+					'url'    => './assets/logo.png',
+					'width'  => 32,
+					'height' => 32,
+				),
+				'breadcrumbs' => array(
+					array(
+						'label' => 'Unencoded query ancestor',
+						'url'   => '?page=ran&return=https://example.org/',
+					),
+					array( 'label' => 'Leaf' ),
+				),
+				'navigation'  => array(
+					array(
+						'label' => 'Unencoded query',
+						'url'   => '?page=ran&return=https://example.org/',
+					),
+					array(
+						'label' => 'Unencoded admin query',
+						'url'   => 'admin.php?page=ran&return=https://example.org/',
+					),
+					array(
+						'label' => 'Disallowed scheme',
+						'url'   => 'vbscript:alert(1)',
+					),
+					array(
+						'label'   => 'Encoded query',
+						'url'     => '?page=ran&return=https%3A%2F%2Fexample.org%2F',
+						'current' => true,
+					),
+					array(
+						'label' => 'Admin PHP',
+						'url'   => 'admin.php?page=ran&tab=general',
+					),
+					array(
+						'label' => 'Root relative',
+						'url'   => '/wp-admin/admin.php?page=ran&return=https://example.org/',
+					),
+					array(
+						'label' => 'Fragment',
+						'url'   => '#content',
+					),
+				),
+			)
+		);
+
+		// Unencoded ':' in a query-only or admin.php?... URL is rejected by real WordPress esc_url().
+		$this->assertStringContainsString( '<div class="ran-admin-shell__identity">', $html );
+		$this->assertStringNotContainsString( '__breadcrumbs', $html );
+		$this->assertStringNotContainsString( 'Unencoded query', $html );
+		$this->assertStringNotContainsString( 'Unencoded admin query', $html );
+		$this->assertStringNotContainsString( 'Disallowed scheme', $html );
+		$this->assertStringNotContainsString( 'href=""', $html );
+		// Valid WordPress URL forms render cleanly, and dot-relative paths match real esc_url() prefixing.
+		$this->assertStringContainsString( 'src="http://./assets/logo.png"', $html );
+		$this->assertStringContainsString( 'href="?page=ran&amp;return=https%3A%2F%2Fexample.org%2F"', $html );
+		$this->assertStringContainsString( 'href="admin.php?page=ran&amp;tab=general"', $html );
+		$this->assertStringContainsString( 'href="/wp-admin/admin.php?page=ran&amp;return=https://example.org/"', $html );
+		$this->assertStringContainsString( 'href="#content"', $html );
 	}
 
 	/** A missing required name renders nothing. */

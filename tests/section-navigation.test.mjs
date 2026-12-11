@@ -1,3 +1,9 @@
+/**
+ * Unit tests for the shared section-navigation controller (`resources/section-navigation.js`),
+ * covering indicator geometry, deferred paint transitions, opaque handoff,
+ * WeakMap-backed reinitialization disposal, and disconnected lifecycle guards.
+ */
+
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSectionNavigation } from '../resources/section-navigation.js';
@@ -5,12 +11,12 @@ import { createSectionNavigation } from '../resources/section-navigation.js';
 function fixture({ nested = false } = {}) {
 	let current = 0;
 	let nextFrame = 0;
-	let resized;
 	let disconnected = false;
+	const observers = [];
 	const frames = new Map(),
 		styles = new Map(),
 		classes = new Set(),
-		events = new Map();
+		listeners = new Map();
 	const observed = new Set();
 	const makeLinks = () =>
 		[30, 90, 160].map((left, index) => ({
@@ -27,9 +33,11 @@ function fixture({ nested = false } = {}) {
 	let links = makeLinks();
 	const nestedIndicator = { parentNode: links[0] };
 	const makeIndicator = () => ({
+		isConnected: true,
 		setAttribute() {},
 		getBoundingClientRect: () => ({ left: 30, top: 64, width: 50 }),
 		remove() {
+			this.isConnected = false;
 			if (directIndicator === this) directIndicator = null;
 		},
 	});
@@ -45,24 +53,62 @@ function fixture({ nested = false } = {}) {
 		},
 		ResizeObserver: class {
 			constructor(callback) {
-				resized = callback;
+				this.callback = callback;
+				this.targets = new Set();
+				this.disconnected = false;
+				observers.push(this);
 			}
 			observe(target) {
+				this.targets.add(target);
 				observed.add(target);
 			}
 			unobserve(target) {
-				observed.delete(target);
+				this.targets.delete(target);
+				if (
+					!observers.some(
+						(o) => !o.disconnected && o.targets.has(target)
+					)
+				) {
+					observed.delete(target);
+				}
 			}
 			disconnect() {
-				disconnected = true;
+				this.disconnected = true;
+				this.targets.clear();
+				disconnected = observers.every((o) => o.disconnected);
 				observed.clear();
+				observers.forEach((o) => {
+					if (!o.disconnected) {
+						o.targets.forEach((t) => observed.add(t));
+					}
+				});
 			}
 		},
+	};
+	const events = {
+		get: (name) => {
+			const set = listeners.get(name);
+			return set ? [...set][0] : undefined;
+		},
+		has: (name) => (listeners.get(name)?.size ?? 0) > 0,
+		keys: () =>
+			[...listeners.entries()]
+				.filter(([, set]) => set.size > 0)
+				.map(([name]) => name),
+		get size() {
+			let total = 0;
+			listeners.forEach((set) => {
+				total += set.size;
+			});
+			return total;
+		},
+		count: (name) => listeners.get(name)?.size ?? 0,
 	};
 	const host = {
 		matches: () => true,
 		ownerDocument: { defaultView: view, createElement: makeIndicator },
 		appendChild(child) {
+			child.isConnected = true;
 			directIndicator = child;
 		},
 		isConnected: true,
@@ -78,8 +124,13 @@ function fixture({ nested = false } = {}) {
 					? nestedIndicator
 					: directIndicator,
 		getBoundingClientRect: () => ({ left: 10, top: 30 }),
-		addEventListener: (name, listener) => events.set(name, listener),
-		removeEventListener: (name) => events.delete(name),
+		addEventListener(name, listener) {
+			if (!listeners.has(name)) listeners.set(name, new Set());
+			listeners.get(name).add(listener);
+		},
+		removeEventListener(name, listener) {
+			listeners.get(name)?.delete(listener);
+		},
 		style: {
 			setProperty: (name, value) => styles.set(name, value),
 			removeProperty: (name) => styles.delete(name),
@@ -93,6 +144,7 @@ function fixture({ nested = false } = {}) {
 	};
 	return {
 		host,
+		observers,
 		get links() {
 			return links;
 		},
@@ -103,6 +155,7 @@ function fixture({ nested = false } = {}) {
 		},
 		replaceLinks() {
 			links = makeLinks();
+			if (directIndicator) directIndicator.isConnected = false;
 			directIndicator = null;
 		},
 		styles,
@@ -113,7 +166,9 @@ function fixture({ nested = false } = {}) {
 			current = index;
 		},
 		resize(target = host) {
-			if (observed.has(target)) resized();
+			observers.forEach((o) => {
+				if (!o.disconnected && o.targets.has(target)) o.callback();
+			});
 		},
 		paint() {
 			const pending = [...frames.values()];
@@ -272,5 +327,104 @@ test('hovering or leaving inactive links never moves or corrupts the active indi
 	assert.equal(f.styles.get('--ran-section-indicator-x'), '153px');
 	assert.equal(f.styles.get('--ran-section-indicator-width'), '50px');
 	assert.equal(f.classes.has('ran-section-navigation--moving'), true);
+	controller.destroy();
+});
+
+test('double-initializing disposes the prior controller without leaking listeners or stripping the replacement', () => {
+	const f = fixture({ nested: true });
+	const first = createSectionNavigation(f.host);
+	const firstIndicator = f.directIndicator;
+	assert.ok(firstIndicator);
+	assert.equal(f.observers.filter((o) => !o.disconnected).length, 1);
+	assert.equal(f.events.count('focusin'), 1);
+
+	const second = createSectionNavigation(f.host);
+	assert.notEqual(second, first);
+	assert.equal(f.observers[0].disconnected, true);
+	assert.equal(f.observers.filter((o) => !o.disconnected).length, 1);
+	assert.equal(f.events.count('focusin'), 1);
+	assert.ok(f.directIndicator);
+	assert.notEqual(f.directIndicator, firstIndicator);
+
+	// Stale cleanup from the replaced controller must be a complete no-op.
+	first.destroy();
+	assert.ok(f.directIndicator);
+	assert.equal(f.classes.has('ran-section-navigation--ready'), true);
+	assert.equal(f.styles.get('--ran-section-indicator-x'), '23px');
+	assert.equal(f.observers.filter((o) => !o.disconnected).length, 1);
+	assert.equal(f.events.count('focusin'), 1);
+
+	second.destroy();
+	second.destroy();
+	assert.equal(f.directIndicator, null);
+	assert.equal(f.disconnected, true);
+	assert.equal(f.events.size, 0);
+	assert.equal(f.styles.size, 0);
+});
+
+test('snapshot returns null when disposed, detached, or when indicator is removed', () => {
+	const f = fixture({ nested: true });
+	const controller = createSectionNavigation(f.host);
+	assert.deepEqual(controller.snapshot(), { left: 30, top: 64, width: 50 });
+
+	f.host.isConnected = false;
+	assert.equal(controller.snapshot(), null);
+	f.host.isConnected = true;
+
+	f.directIndicator.isConnected = false;
+	assert.equal(controller.snapshot(), null);
+	f.directIndicator.isConnected = true;
+
+	f.replaceLinks();
+	assert.equal(controller.snapshot(), null);
+
+	controller.update();
+	assert.deepEqual(controller.snapshot(), { left: 30, top: 64, width: 50 });
+
+	controller.destroy();
+	assert.equal(controller.snapshot(), null);
+});
+
+test('transfer reconciles a missing indicator before positioning and ignores invalid inputs', () => {
+	const f = fixture({ nested: true });
+	const controller = createSectionNavigation(f.host);
+	const snapshot = controller.snapshot();
+	assert.ok(snapshot);
+
+	const order = [];
+	const origAppend = f.host.appendChild.bind(f.host);
+	f.host.appendChild = (child) => {
+		order.push('reconcile');
+		return origAppend(child);
+	};
+	const origSetProperty = f.host.style.setProperty.bind(f.host.style);
+	f.host.style.setProperty = (name, value) => {
+		if (name === '--ran-section-indicator-x') {
+			order.push('position');
+		}
+		return origSetProperty(name, value);
+	};
+
+	f.replaceLinks();
+	f.select(2);
+	controller.transfer(snapshot);
+	assert.deepEqual(order, ['reconcile', 'position']);
+	assert.ok(f.directIndicator);
+	assert.equal(f.styles.get('--ran-section-indicator-x'), '23px');
+
+	f.paint();
+	f.paint();
+	assert.equal(f.styles.get('--ran-section-indicator-x'), '153px');
+	assert.equal(f.classes.has('ran-section-navigation--moving'), true);
+
+	// Invalid snapshots and disconnected hosts are safely ignored.
+	f.styles.clear();
+	controller.transfer(null);
+	controller.transfer({ left: Number.NaN, top: 0, width: 50 });
+	f.host.isConnected = false;
+	controller.transfer(snapshot);
+	assert.equal(f.styles.size, 0);
+	f.host.isConnected = true;
+
 	controller.destroy();
 });

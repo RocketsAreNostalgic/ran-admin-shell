@@ -37,7 +37,7 @@ final class NavigationStylesContractTest extends TestCase {
 			$section['--ran-section-indicator-color'] ?? null
 		);
 		$this->assertSame(
-			'var(--ran-admin-shell-nav-hover-indicator, var(--wpds-color-stroke-surface-neutral-strong, #8d8d8d))',
+			'var(--ran-admin-shell-nav-hover-indicator, #767676)',
 			$section['--ran-section-indicator-hover-color'] ?? null
 		);
 
@@ -55,7 +55,7 @@ final class NavigationStylesContractTest extends TestCase {
 		$light   = $this->find_declarations( $rules, '', '.ran-admin-shell' );
 		$inverse = $this->find_declarations( $rules, '', '.ran-admin-shell--inverse' );
 		$this->assertSame(
-			'var(--wpds-color-stroke-surface-neutral, #c3c4c7)',
+			'#767676',
 			$light['--ran-admin-shell-nav-hover-indicator'] ?? null
 		);
 		$this->assertSame( '#73849e', $inverse['--ran-admin-shell-nav-hover-indicator'] ?? null );
@@ -140,6 +140,146 @@ final class NavigationStylesContractTest extends TestCase {
 			'.ran-section-navigation .ran-section-navigation__link:focus::before'
 		);
 		$this->assertSame( '2px solid var(--ran-section-focus-color)', $section_focus['border'] ?? null );
+	}
+
+	/** Focus rings stay clear of wrapped/identity content, responsive open-menu covers RTL, and fallback contrast meets WCAG 2.2 AA. */
+	public function test_focus_insets_identity_outline_rtl_open_menu_and_contrast_contracts(): void {
+		$rules = $this->parse_rules();
+
+		$section    = $this->find_declarations( $rules, '', '.ran-section-navigation' );
+		$breadcrumb = $this->find_declarations( $rules, '', '.ran-admin-shell__breadcrumb a' );
+		$this->assertSame( '4px', $section['--ran-section-focus-inset'] ?? null );
+		$this->assertSame( '4px', $breadcrumb['--ran-section-focus-inset'] ?? null );
+
+		$identity_focus = $this->find_declarations( $rules, '', '.ran-admin-shell .ran-admin-shell__identity:focus-visible' );
+		$this->assertSame( '4px', $identity_focus['outline-offset'] ?? null );
+		$this->assertSame( '2px', $identity_focus['border-radius'] ?? null );
+
+		$responsive_open = $this->find_declarations(
+			$rules,
+			'(max-width: 782px)',
+			'#wpwrap.wp-responsive-open #wpbody .ran-admin-shell'
+		);
+		$this->assertSame( 'calc(180px - 16em)', $responsive_open['margin-inline-start'] ?? null );
+		foreach ( $rules as $rule ) {
+			foreach ( $rule['selectors'] as $selector ) {
+				$this->assertStringNotContainsString( 'body:not(.rtl)', $selector );
+			}
+		}
+
+		$light      = $this->find_declarations( $rules, '', '.ran-admin-shell' );
+		$inverse    = $this->find_declarations( $rules, '', '.ran-admin-shell--inverse' );
+		$background = $this->find_declarations( $rules, '', '.ran-admin-shell__background' );
+		$opacity    = (float) ( $background['opacity'] ?? '0' );
+		$this->assertSame( 0.08, $opacity );
+
+		$light_surface      = $this->extract_hex( $light['--ran-admin-shell-surface'] ?? '' );
+		$wpds_light_surface = '#fcfcfc';
+		$light_hover        = $this->extract_hex( $light['--ran-admin-shell-nav-hover-indicator'] ?? '' );
+		$light_active       = $this->extract_hex( $light['--ran-admin-shell-nav-indicator'] ?? '' );
+		$light_focus        = $this->extract_hex( $light['--ran-admin-shell-focus'] ?? '' );
+		$light_worst        = $this->blend_hex( $light_surface, '#000000', $opacity );
+		$wpds_light_worst   = $this->blend_hex( $wpds_light_surface, '#000000', $opacity );
+
+		foreach ( array( $light_surface, $wpds_light_surface, $light_worst, $wpds_light_worst, '#f0f0f1' ) as $surface ) {
+			$this->assertGreaterThanOrEqual( 3.0, $this->contrast_ratio( $light_hover, $surface ), $surface );
+			$this->assertGreaterThanOrEqual( 3.0, $this->contrast_ratio( $light_active, $surface ), $surface );
+			$this->assertGreaterThanOrEqual( 3.0, $this->contrast_ratio( $light_focus, $surface ), $surface );
+		}
+
+		$inverse_surface = $this->extract_hex( $inverse['--ran-admin-shell-surface'] ?? '' );
+		$inverse_hover   = $this->extract_hex( $inverse['--ran-admin-shell-nav-hover-indicator'] ?? '' );
+		$inverse_active  = $this->extract_hex( $inverse['--ran-admin-shell-nav-indicator'] ?? '' );
+		$inverse_focus   = $this->extract_hex( $inverse['--ran-admin-shell-focus'] ?? '' );
+		$inverse_worst   = $this->blend_hex( $inverse_surface, '#ffffff', $opacity );
+
+		foreach ( array( $inverse_surface, $inverse_worst ) as $surface ) {
+			$this->assertGreaterThanOrEqual( 3.0, $this->contrast_ratio( $inverse_hover, $surface ), $surface );
+			$this->assertGreaterThanOrEqual( 3.0, $this->contrast_ratio( $inverse_active, $surface ), $surface );
+			$this->assertGreaterThanOrEqual( 3.0, $this->contrast_ratio( $inverse_focus, $surface ), $surface );
+		}
+	}
+
+	/**
+	 * Composite a foreground hex colour over a background hex colour at a given alpha.
+	 *
+	 * @param string $background Background hex colour.
+	 * @param string $foreground Foreground hex colour.
+	 * @param float  $alpha      Foreground opacity in [0, 1].
+	 * @return string
+	 */
+	private function blend_hex( string $background, string $foreground, float $alpha ): string {
+		$bg = $this->hex_channels( $background );
+		$fg = $this->hex_channels( $foreground );
+		return sprintf(
+			'#%02x%02x%02x',
+			(int) round( $bg[0] * ( 1.0 - $alpha ) + $fg[0] * $alpha ),
+			(int) round( $bg[1] * ( 1.0 - $alpha ) + $fg[1] * $alpha ),
+			(int) round( $bg[2] * ( 1.0 - $alpha ) + $fg[2] * $alpha )
+		);
+	}
+
+	/**
+	 * Decode a 3- or 6-digit hex colour into 0-255 RGB channels.
+	 *
+	 * @param string $hex Hex colour literal.
+	 * @return array{int, int, int}
+	 */
+	private function hex_channels( string $hex ): array {
+		$digits = ltrim( $hex, '#' );
+		if ( 3 === strlen( $digits ) ) {
+			$digits = $digits[0] . $digits[0] . $digits[1] . $digits[1] . $digits[2] . $digits[2];
+		}
+		return array(
+			(int) hexdec( substr( $digits, 0, 2 ) ),
+			(int) hexdec( substr( $digits, 2, 2 ) ),
+			(int) hexdec( substr( $digits, 4, 2 ) ),
+		);
+	}
+
+	/**
+	 * Extract the hex colour literal from a CSS declaration value.
+	 *
+	 * @param string $value CSS value.
+	 * @return string
+	 */
+	private function extract_hex( string $value ): string {
+		if ( 1 !== preg_match( '/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/', $value, $match ) ) {
+			$this->fail( 'Expected hex colour in CSS value: ' . $value );
+		}
+		return '#' . $match[1];
+	}
+
+	/**
+	 * Compute the WCAG 2.x contrast ratio between two sRGB hex colours.
+	 *
+	 * @param string $first  First hex colour.
+	 * @param string $second Second hex colour.
+	 * @return float
+	 */
+	private function contrast_ratio( string $first, string $second ): float {
+		$first_luminance  = $this->relative_luminance( $first );
+		$second_luminance = $this->relative_luminance( $second );
+		return ( max( $first_luminance, $second_luminance ) + 0.05 ) / ( min( $first_luminance, $second_luminance ) + 0.05 );
+	}
+
+	/**
+	 * Compute WCAG 2.x relative luminance for an sRGB hex colour.
+	 *
+	 * @param string $hex Hex colour literal.
+	 * @return float
+	 */
+	private function relative_luminance( string $hex ): float {
+		$digits = ltrim( $hex, '#' );
+		if ( 3 === strlen( $digits ) ) {
+			$digits = $digits[0] . $digits[0] . $digits[1] . $digits[1] . $digits[2] . $digits[2];
+		}
+		$channels = array();
+		foreach ( array( 0, 2, 4 ) as $offset ) {
+			$srgb       = hexdec( substr( $digits, $offset, 2 ) ) / 255;
+			$channels[] = $srgb <= 0.04045 ? $srgb / 12.92 : pow( ( $srgb + 0.055 ) / 1.055, 2.4 );
+		}
+		return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
 	}
 
 	/**

@@ -41,6 +41,6 @@ final class NoticePlacementContractTest extends TestCase {
 	}
 
 	public function test_resource_php_bytes_are_preserved(): void {
-		$this->assertSame( '1f6ff257758bb76aef76bf450216ac5f045558e8c7e954f084e18366d2ba72dc', hash_file( 'sha256', dirname( __DIR__ ) . '/resources/admin-shell.php' ) );
+		$this->assertSame( 'c8f57dcd7df21810a4cc185cb7358e70efb5ddcdbb1ce1c99101600369c5f2ac', hash_file( 'sha256', dirname( __DIR__ ) . '/resources/admin-shell.php' ) );
 	}
 }

@@ -11,8 +11,9 @@ the shell without replacing destination links with tab widgets.
 Only `name` is required. The existing `strapline` supplies the optional publisher
 line; logo, version, actions and decorative background remain independent.
 When `home_url` supplies a usable destination, one native link wraps the
-identity, including its heading, optional logo, strapline and version. Actions
-and section links remain separate. An absent or blocked URL leaves plain text.
+identity heading, optional logo and strapline while non-link version metadata
+stays outside the link. Actions and section links remain separate. An absent or
+blocked URL leaves plain text.
 
 ```php
 $ran_admin_shell = array(
@@ -37,14 +38,15 @@ For standalone navigation, consumers can apply `ran-section-navigation` and
 `nav`, and `ran-section-navigation__link` to its destination anchors. Set
 `aria-current="page"` on at most one link. Both profiles use a 2px current
 border: the inherited Shell indicator token, otherwise the WordPress admin theme
-colour (`--wp-admin-theme-color`, falling back to `#3858e9`). On pointer devices
-(`@media (hover: hover)`), hovering an inactive destination colours its
-pre-reserved 2px `border-block-end` using `--ran-admin-shell-nav-hover-indicator`
-(legacy Shell navigation) or `--ran-section-indicator-hover-color` (inheriting
-`--ran-admin-shell-nav-hover-indicator`, otherwise
-`--wpds-color-stroke-surface-neutral-strong` with `#8d8d8d` fallback). The hover
-underline is visually subtler than the active indicator, causes no layout shift,
-never moves or corrupts the sliding active indicator, and leaves touch devices,
+colour (`--wp-admin-theme-color`, falling back to `#3858e9`). On pointer devices (`@media (hover: hover)`), hovering an inactive destination
+colours its pre-reserved 2px `border-block-end` using
+`--ran-admin-shell-nav-hover-indicator` (`#767676` in light mode, `#73849e` in
+inverse) or `--ran-section-indicator-hover-color` (inheriting
+`--ran-admin-shell-nav-hover-indicator`, otherwise `#767676`). The hover
+underline stays visually subtler than the active indicator while maintaining at
+least 3:1 contrast even over the darkest 0.08-opacity background-image
+composite or classic `#f0f0f1` admin background, causes no layout shift, never
+moves or corrupts the sliding active indicator, and leaves touch devices,
 `aria-current="page"`, keyboard focus and `forced-colors` (`CanvasText` active,
 `Highlight` hover/focus) intact. Consumers own
 labels, permissions, URLs and authoritative current state. Static styles need no
@@ -64,13 +66,25 @@ $ran_admin_shell['breadcrumbs'] = array(
 ```
 
 Every item needs a nonblank scalar label. Every ancestor needs a nonblank
-scalar URL that remains nonempty after WordPress URL escaping. The final item
-is the current location, rendered as text with
+scalar URL that remains nonempty after WordPress `esc_url()` escaping. The final
+item is the current location, rendered as text with
 `aria-current="page"`; its URL and any `current` flags are ignored. Invalid
-members invalidate the whole trail. A valid trail takes precedence over peer
-navigation. Empty or invalid breadcrumbs fall back to valid `navigation`;
-without either, the navigation region is absent. The consumer supplies
-translated labels, authorized destinations and accurate hierarchy.
+members intentionally invalidate the whole trail rather than rendering a partial
+hierarchy. A valid trail takes precedence over peer navigation. Empty or invalid
+breadcrumbs fall back to valid `navigation`; without either, the navigation
+region is absent. The consumer supplies translated labels, authorized
+destinations and accurate hierarchy.
+
+All optional URL inputs (`home_url`, `logo`, `background`, `navigation`,
+`actions`, and ancestor `breadcrumbs`) are validated and rendered with WordPress
+`esc_url( trim( (string) ... ) )`. Supply absolute `https://` URLs,
+root-relative `/...` paths, `#fragment` links, or `admin.php?...` / `?query`
+URLs with any `:` inside query values percent-encoded (`%3A`). Real WordPress
+`esc_url()` returns `''` for `?query` or `admin.php?...` URLs containing an
+unencoded `:` when no literal `/?` appears before the first colon (WordPress
+core's protocol filter otherwise treats the prefix before `:` as a disallowed
+protocol, so optional items fail closed and breadcrumbs fall back), and prefixes
+dot-relative `./...` paths with `http://`.
 
 ## Colour schemes
 
@@ -84,8 +98,9 @@ $ran_admin_shell['color_scheme'] = 'inverse';
 Light retains the WordPress design-system colour tokens and their light
 fallbacks (`--ran-admin-shell-nav-indicator` uses
 `--wpds-color-stroke-interactive-neutral-strong`, falling back to `#6e6e6e`;
-`--ran-admin-shell-nav-hover-indicator` uses
-`--wpds-color-stroke-surface-neutral`, falling back to `#c3c4c7`). Inverse
+`--ran-admin-shell-nav-hover-indicator` uses `#767676`, clearing 3:1 against
+flat `#fff`/`#fcfcfc` and their worst-case 0.08-opacity black background-image
+composites). Inverse
 supplies a shell-scoped navy surface with light foregrounds, borders, hover
 states (`--ran-admin-shell-nav-hover-indicator: #73849e`) and focus indicators.
 Because no public WordPress or WPDS CSS custom property supplies the classic
