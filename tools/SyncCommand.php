@@ -57,15 +57,21 @@ final class SyncCommand {
 	 */
 	public static function sync( array $config ) {
 		$resources = self::resources( $config );
+		$payloads  = array();
 
 		foreach ( $resources as $destination => $source ) {
-			self::atomic_copy( $source, $destination, $config['root'] );
+			$payloads[ $destination ] = self::read_canonical_resource( $source );
 		}
 
-		$provenance = self::provenance( $config, $resources );
+		$provenance_json = self::encode_provenance( self::provenance( $config, $resources ) );
+
+		foreach ( $payloads as $destination => $contents ) {
+			self::atomic_write( $destination, $contents, $config['root'] );
+		}
+
 		self::atomic_write(
 			$config['provenance'],
-			self::encode_provenance( $provenance ),
+			$provenance_json,
 			$config['root']
 		);
 	}
@@ -181,8 +187,24 @@ final class SyncCommand {
 			$paths['section_navigation'] = self::safe_destination( $root, $data['section_navigation'] );
 		}
 
-		if ( count( $paths ) !== count( array_unique( $paths ) ) ) {
+		$folded = array_map( 'strtolower', $paths );
+		if ( count( $folded ) !== count( array_unique( $folded ) ) ) {
 			throw new \RuntimeException( 'Resource destinations must be unique.' );
+		}
+
+		$inodes = array();
+		foreach ( $paths as $path ) {
+			if ( ! file_exists( $path ) ) {
+				continue;
+			}
+			$stat = stat( $path );
+			if ( false !== $stat && 0 !== $stat['ino'] ) {
+				$identity = $stat['dev'] . ':' . $stat['ino'];
+				if ( isset( $inodes[ $identity ] ) ) {
+					throw new \RuntimeException( 'Resource destinations must be unique.' );
+				}
+				$inodes[ $identity ] = true;
+			}
 		}
 
 		return array_merge( $paths, array( 'root' => $root ) );
@@ -336,13 +358,40 @@ final class SyncCommand {
 		if ( ! is_array( $lock ) ) {
 			throw new \RuntimeException( 'composer.lock is not valid JSON.' );
 		}
-		foreach ( array_merge( $lock['packages'] ?? array(), $lock['packages-dev'] ?? array() ) as $package ) {
-			if ( self::PACKAGE_NAME !== ( $package['name'] ?? '' ) ) {
+		$packages     = $lock['packages'] ?? array();
+		$packages_dev = $lock['packages-dev'] ?? array();
+		if ( ! is_array( $packages ) || ! is_array( $packages_dev ) ) {
+			throw new \RuntimeException( 'composer.lock has invalid package entries.' );
+		}
+
+		foreach ( array_merge( $packages, $packages_dev ) as $package ) {
+			if ( ! is_array( $package ) || self::PACKAGE_NAME !== ( $package['name'] ?? '' ) ) {
 				continue;
 			}
-			$reference = (string) ( $package['source']['reference'] ?? '' );
-			$version   = (string) ( $package['version'] ?? '' );
-			if ( $immutable && ( 'git' !== ( $package['source']['type'] ?? '' ) || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $reference ) ) ) {
+			if ( ! isset( $package['version'] ) || ! is_string( $package['version'] ) || '' === trim( $package['version'] ) ) {
+				throw new \RuntimeException( 'composer.lock has an invalid package version.' );
+			}
+			$version     = $package['version'];
+			$source_type = '';
+			$reference   = '';
+			if ( array_key_exists( 'source', $package ) && null !== $package['source'] ) {
+				if ( ! is_array( $package['source'] ) ) {
+					throw new \RuntimeException( 'composer.lock has invalid source metadata.' );
+				}
+				if ( array_key_exists( 'type', $package['source'] ) && null !== $package['source']['type'] ) {
+					if ( ! is_string( $package['source']['type'] ) ) {
+						throw new \RuntimeException( 'composer.lock has invalid source metadata.' );
+					}
+					$source_type = $package['source']['type'];
+				}
+				if ( array_key_exists( 'reference', $package['source'] ) && null !== $package['source']['reference'] ) {
+					if ( ! is_string( $package['source']['reference'] ) ) {
+						throw new \RuntimeException( 'composer.lock has an invalid source reference.' );
+					}
+					$reference = $package['source']['reference'];
+				}
+			}
+			if ( $immutable && ( 'git' !== $source_type || 1 !== preg_match( '/^[a-f0-9]{40}$/i', $reference ) ) ) {
 				throw new \RuntimeException( 'Immutable verification requires a full Git source reference.' );
 			}
 			return array(
@@ -377,14 +426,12 @@ final class SyncCommand {
 	}
 
 	/**
-	 * Atomically copy one resource.
+	 * Read one canonical package resource before replacing consumer destinations.
 	 *
-	 * @param string $source Canonical resource.
-	 * @param string $destination Consumer destination.
-	 * @param string $root Consumer root.
-	 * @return void
+	 * @param string $source Canonical resource path.
+	 * @return string
 	 */
-	private static function atomic_copy( $source, $destination, $root ) {
+	private static function read_canonical_resource( $source ) {
 		if ( ! is_file( $source ) ) {
 			throw new \RuntimeException( 'Canonical package resource is missing.' );
 		}
@@ -393,7 +440,7 @@ final class SyncCommand {
 		if ( false === $contents ) {
 			throw new \RuntimeException( 'Unable to read a canonical package resource.' );
 		}
-		self::atomic_write( $destination, $contents, $root );
+		return $contents;
 	}
 
 	/**

@@ -194,6 +194,158 @@ final class SyncCommandTest extends TestCase {
 		}
 	}
 
+	/** Case-insensitive and hard-linked destination collisions fail before any write. */
+	public function test_case_insensitive_and_hardlink_destination_collisions_prevent_partial_writes(): void {
+		$this->write_optional_configuration( 'assets/RAN-ADMIN-SHELL.CSS' );
+		$this->assertSame(
+			2,
+			SyncCommand::main( array( 'ran-admin-shell', 'sync', '--config=' . $this->root . '/ran-admin-shell.json' ) )
+		);
+		$this->assertFileDoesNotExist( $this->root . '/includes/generated/ran-admin-shell.php' );
+		$this->assertFileDoesNotExist( $this->root . '/assets/ran-admin-shell.css' );
+		$this->assertFileDoesNotExist( $this->root . '/includes/generated/ran-admin-shell.provenance.json' );
+
+		// Pre-existing synced resources remain untouched when a later config introduces a case collision.
+		$this->write_optional_configuration( 'assets/section-navigation.js' );
+		$valid = $this->load_configuration();
+		SyncCommand::sync( $valid );
+		$before_php = hash_file( 'sha256', $valid['php'] );
+		$before_css = hash_file( 'sha256', $valid['css'] );
+
+		$this->write_optional_configuration( 'assets/RAN-ADMIN-SHELL.CSS' );
+		try {
+			$this->load_configuration();
+			$this->fail( 'Case-insensitive destination collision was accepted.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'Resource destinations must be unique.', $error->getMessage() );
+		}
+		$this->assertSame( $before_php, hash_file( 'sha256', $valid['php'] ) );
+		$this->assertSame( $before_css, hash_file( 'sha256', $valid['css'] ) );
+
+		// Hard-linked existing files resolving to the same (dev, ino) are also rejected.
+		$hardlink = $this->root . '/assets/aliased-navigation.js';
+		if ( @link( $valid['css'], $hardlink ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hard links may be unsupported on some filesystems; skip only that sub-check if unavailable.
+			$this->write_optional_configuration( 'assets/aliased-navigation.js' );
+			try {
+				$this->load_configuration();
+				$this->fail( 'Hard-linked destination collision was accepted.' );
+			} catch ( RuntimeException $error ) {
+				$this->assertSame( 'Resource destinations must be unique.', $error->getMessage() );
+			}
+		}
+	}
+
+	/** Invalid or malformed composer.lock metadata fails before replacing any generated resource. */
+	public function test_invalid_or_malformed_composer_lock_fails_before_writing_resources(): void {
+		$this->write_optional_configuration( 'assets/section-navigation.js' );
+		$config = $this->load_configuration();
+		SyncCommand::sync( $config );
+		$section_navigation = $config['section_navigation'] ?? '';
+		$this->assertNotSame( '', $section_navigation );
+
+		// Modify existing generated assets so any premature overwrite would change their digests.
+		$sentinel_paths = array(
+			'php'                => $config['php'],
+			'css'                => $config['css'],
+			'section_navigation' => $section_navigation,
+			'provenance'         => $config['provenance'],
+		);
+		foreach ( $sentinel_paths as $path ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Stamp owned fixture destinations to detect premature writes before lock validation.
+			file_put_contents( $path, "sentinel\n" );
+		}
+		$before = array();
+		foreach ( $sentinel_paths as $key => $path ) {
+			$before[ $key ] = hash_file( 'sha256', $path );
+		}
+
+		$malformed_locks = array(
+			'{invalid',
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => array( '1.0.0' ),
+							'source'  => array(
+								'type'      => 'git',
+								'reference' => str_repeat( 'a', 40 ),
+							),
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => '   ',
+							'source'  => array(
+								'type'      => 'git',
+								'reference' => str_repeat( 'a', 40 ),
+							),
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => '2.2.0',
+							'source'  => array(
+								'type'      => 'git',
+								'reference' => array( str_repeat( 'a', 40 ) ),
+							),
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => array(),
+					'packages-dev' => array(
+						array(
+							'name'    => 'ran/admin-shell',
+							'version' => '2.2.0',
+							'source'  => 'not-an-object',
+						),
+					),
+				)
+			),
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON encodes controlled malformed lock fixtures.
+			(string) json_encode(
+				array(
+					'packages'     => 'not-an-array',
+					'packages-dev' => array(),
+				)
+			),
+		);
+
+		foreach ( $malformed_locks as $index => $lock_payload ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write controlled malformed lock fixture to test pre-write failure.
+			file_put_contents( $this->root . '/composer.lock', $lock_payload );
+			try {
+				SyncCommand::sync( $config );
+				$this->fail( 'Malformed composer.lock fixture #' . $index . ' was accepted.' );
+			} catch ( RuntimeException $error ) {
+				$this->assertNotSame( '', $error->getMessage() );
+			}
+			foreach ( $sentinel_paths as $key => $path ) {
+				$this->assertSame( $before[ $key ], hash_file( 'sha256', $path ), "Fixture #$index modified $key before lock validation" );
+			}
+		}
+	}
+
 	/** Configuration and lock read/parse failures and NUL config paths fail explicitly. */
 	public function test_read_and_parse_failures_fail_explicitly(): void {
 		try {

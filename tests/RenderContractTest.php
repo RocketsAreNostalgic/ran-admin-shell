@@ -304,6 +304,68 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringNotContainsString( 'href=""', $mixed );
 	}
 
+	/** WordPress esc_url() relative, query-colon and protocol rules behave consistently across shell links. */
+	public function test_esc_url_relative_query_and_protocol_edge_cases(): void {
+		$html = $this->render(
+			array(
+				'name'        => 'Example',
+				'home_url'    => '?page=ran&return=https://example.org/',
+				'logo'        => array(
+					'url'    => './assets/logo.png',
+					'width'  => 32,
+					'height' => 32,
+				),
+				'breadcrumbs' => array(
+					array(
+						'label' => 'Unencoded query ancestor',
+						'url'   => '?page=ran&return=https://example.org/',
+					),
+					array( 'label' => 'Leaf' ),
+				),
+				'navigation'  => array(
+					array(
+						'label' => 'Unencoded query',
+						'url'   => '?page=ran&return=https://example.org/',
+					),
+					array(
+						'label' => 'Disallowed scheme',
+						'url'   => 'vbscript:alert(1)',
+					),
+					array(
+						'label'   => 'Encoded query',
+						'url'     => '?page=ran&return=https%3A%2F%2Fexample.org%2F',
+						'current' => true,
+					),
+					array(
+						'label' => 'Admin PHP',
+						'url'   => 'admin.php?page=ran&tab=general',
+					),
+					array(
+						'label' => 'Root relative',
+						'url'   => '/wp-admin/admin.php?page=ran&return=https://example.org/',
+					),
+					array(
+						'label' => 'Fragment',
+						'url'   => '#content',
+					),
+				),
+			)
+		);
+
+		// Unencoded ':' in a query-only URL is rejected by real WordPress esc_url().
+		$this->assertStringContainsString( '<div class="ran-admin-shell__identity">', $html );
+		$this->assertStringNotContainsString( '__breadcrumbs', $html );
+		$this->assertStringNotContainsString( 'Unencoded query', $html );
+		$this->assertStringNotContainsString( 'Disallowed scheme', $html );
+		$this->assertStringNotContainsString( 'href=""', $html );
+		// Valid WordPress URL forms render cleanly, and dot-relative paths match real esc_url() prefixing.
+		$this->assertStringContainsString( 'src="http://./assets/logo.png"', $html );
+		$this->assertStringContainsString( 'href="?page=ran&amp;return=https%3A%2F%2Fexample.org%2F"', $html );
+		$this->assertStringContainsString( 'href="admin.php?page=ran&amp;tab=general"', $html );
+		$this->assertStringContainsString( 'href="/wp-admin/admin.php?page=ran&amp;return=https://example.org/"', $html );
+		$this->assertStringContainsString( 'href="#content"', $html );
+	}
+
 	/** A missing required name renders nothing. */
 	public function test_missing_name_renders_nothing(): void {
 		$this->assertSame( '', $this->render( array( 'strapline' => 'No product' ) ) );

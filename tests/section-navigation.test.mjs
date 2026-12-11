@@ -1,3 +1,9 @@
+/**
+ * Unit tests for the shared section-navigation controller (`resources/section-navigation.js`),
+ * covering indicator geometry, deferred paint transitions, opaque handoff,
+ * WeakMap-backed reinitialization disposal, and disconnected lifecycle guards.
+ */
+
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSectionNavigation } from '../resources/section-navigation.js';

@@ -22,10 +22,7 @@
 		--wpds-color-stroke-interactive-neutral-strong,
 		#6e6e6e
 	);
-	--ran-admin-shell-nav-hover-indicator: var(
-		--wpds-color-stroke-surface-neutral-strong,
-		#8d8d8d
-	);
+	--ran-admin-shell-nav-hover-indicator: #767676;
 	--ran-admin-shell-hover: var(
 		--wpds-color-background-interactive-neutral-weak-active,
 		#f0f0f1
@@ -302,7 +299,7 @@ body.admin-bar .ran-admin-shell {
 	);
 	--ran-section-indicator-hover-color: var(
 		--ran-admin-shell-nav-hover-indicator,
-		var(--wpds-color-stroke-surface-neutral-strong, #8d8d8d)
+		#767676
 	);
 	--ran-section-focus-color: var(
 		--ran-admin-shell-focus,

@@ -1,3 +1,11 @@
+/**
+ * Shared section-navigation controller for `.ran-section-navigation` tracks.
+ *
+ * Maintains one active controller per host via a module-scoped `WeakMap`;
+ * reinitializing an already enhanced host disposes the previous controller
+ * before attaching replacement listeners and indicator state.
+ */
+
 const activeControllers = new WeakMap();
 
 /**
