@@ -131,6 +131,26 @@ final class NavigationStylesContractTest extends TestCase {
 		$this->assertSame( 'CanvasText', $forced_shell['--ran-admin-shell-nav-indicator'] ?? null );
 		$this->assertSame( 'Highlight', $forced_shell['--ran-admin-shell-nav-hover-indicator'] ?? null );
 
+		$forced_legacy_inactive = $this->find_declarations(
+			$rules,
+			'(forced-colors: active)',
+			'.ran-admin-shell__navigation > a:not([aria-current="page"])'
+		);
+		$this->assertSame(
+			array( 'border-block-end-color' => 'Canvas' ),
+			$forced_legacy_inactive
+		);
+
+		$forced_section_inactive = $this->find_declarations(
+			$rules,
+			'(forced-colors: active)',
+			'.ran-section-navigation .ran-section-navigation__link:not([aria-current="page"])'
+		);
+		$this->assertSame(
+			array( 'border-block-end-color' => 'Canvas' ),
+			$forced_section_inactive
+		);
+
 		$focus_visible = $this->find_declarations( $rules, '', '.ran-admin-shell a:focus-visible' );
 		$this->assertSame( '2px solid var(--ran-admin-shell-focus)', $focus_visible['outline'] ?? null );
 

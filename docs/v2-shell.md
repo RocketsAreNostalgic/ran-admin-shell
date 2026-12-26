@@ -48,7 +48,7 @@ least 3:1 contrast even over the darkest 0.08-opacity background-image
 composite or classic `#f0f0f1` admin background, causes no layout shift, never
 moves or corrupts the sliding active indicator, and leaves touch devices,
 `aria-current="page"`, keyboard focus and `forced-colors` (`CanvasText` active,
-`Highlight` hover/focus) intact. Consumers own
+`Canvas` inactive, `Highlight` hover/focus) intact. Consumers own
 labels, permissions, URLs and authoritative current state. Static styles need no
 script; the optional controller supplies shared motion and focus scrolling.
 Cross-document transitions activate only for a rendered opted-in header, not
