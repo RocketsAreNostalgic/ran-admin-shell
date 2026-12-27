@@ -72,3 +72,5 @@ if ( ! function_exists( 'wp_json_encode' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/tools/SyncCommand.php';
+require_once __DIR__ . '/MenuRecorder.php';
+require_once __DIR__ . '/menu-functions.php';
