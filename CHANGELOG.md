@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.2.1...v2.2.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **a11y:** distinguish active navigation tab in forced-colors ([#65](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/65)) ([0fd9208](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/0fd920850cc36991cfeda1138d11be0fce66c11c)), closes [#63](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/63)
+
 ## [2.2.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.2.0...v2.2.1) (2026-12-11)
 
 
