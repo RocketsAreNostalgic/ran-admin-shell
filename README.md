@@ -44,6 +44,34 @@ include EXAMPLE_PATH . 'includes/generated/ran-admin-shell-footer.php';
 
 It shows the Rockets Are Nostalgic wordmark, linked to the organization's page, then the plugin's name and version. Use the plugin's short name, without the RAN prefix, because the wordmark is on the same line. Only `name` is required; without it there is no footer. The footer isn't a `<footer>` element, because WordPress already provides the page's one `contentinfo` landmark.
 
+To opt in to the shared menu, add `"menu": "includes/generated/ran-admin-shell-menu.php"`. It decides where the plugin's page goes in the sidebar, so use it instead of `add_options_page()`:
+
+- Someone who can open one RAN page finds it in its usual place, which the plugin chooses.
+- Someone who can open two or more finds them together under **RAN Apps**.
+
+Include it from an `admin_menu` callback with the default priority:
+
+```php
+add_action( 'admin_menu', static function (): void {
+	$ran_admin_shell_menu_page = array(
+		'slug'        => 'ran-example',
+		'title'       => __( 'RAN Example for Jetpack Forms', 'ran-example' ),
+		'short_title' => __( 'Example', 'ran-example' ), // Its name under RAN Apps.
+		'capability'  => 'manage_options',
+		'callback'    => 'ran_example_render_page',
+		'parent'      => 'options-general.php', // Where it goes by itself.
+	);
+	include EXAMPLE_PATH . 'includes/generated/ran-admin-shell-menu.php';
+} );
+```
+
+All six are required. Because the page can move:
+
+- Link to it with `admin_url( 'admin.php?page=ran-example' )`, which works in both places. Addresses under Settings or Users redirect there once the page has moved.
+- The page's hook also changes. To load styles, check for `str_ends_with( $hook_suffix, '_page_ran-example' )`.
+
+Several plugins on a site can have different versions of this file. The newest one builds the menu for all of them, so updating one plugin updates the menu. That only works while they all sign up in the same way: the comment in `resources/admin-shell-menu.php` says which part can't change. Raise the copy's number whenever you change the rest.
+
 The package and `vendor/` stay out of installed WordPress sites.
 
 For a full-width admin header, render the synchronized shell before the

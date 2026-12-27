@@ -95,22 +95,36 @@ final class SyncCommandTest extends TestCase {
 		$this->assertFalse( SyncCommand::check( $config ) );
 	}
 
-	/** The optional footer participates in sync, provenance and drift checks. */
-	public function test_optional_footer_export_and_drift(): void {
-		$this->write_optional_configuration( 'includes/generated/ran-admin-shell-footer.php', 'footer' );
+	/**
+	 * The optional PHP files participate in sync, provenance and drift checks.
+	 *
+	 * @dataProvider optional_php_files
+	 * @param string $key Optional resource key.
+	 */
+	public function test_optional_php_file_export_and_drift( string $key ): void {
+		$path = 'includes/generated/ran-admin-shell-' . $key . '.php';
+		$this->write_optional_configuration( $path, $key );
 		$config      = $this->load_configuration();
-		$destination = $config['root'] . '/includes/generated/ran-admin-shell-footer.php';
-		$this->assertSame( $destination, $config['footer'] ?? null );
+		$destination = $config['root'] . '/' . $path;
+		$this->assertSame( $destination, $config[ $key ] ?? null );
 		SyncCommand::sync( $config );
-		$this->assertFileEquals( dirname( __DIR__ ) . '/resources/admin-shell-footer.php', $destination );
+		$this->assertFileEquals( dirname( __DIR__ ) . '/resources/admin-shell-' . $key . '.php', $destination );
 		$this->assertTrue( SyncCommand::check( $config ) );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Inspect exact owned provenance bytes.
 		$provenance = json_decode( (string) file_get_contents( $config['provenance'] ), true );
 		$this->assertCount( 3, $provenance['files'] );
-		$this->assertArrayHasKey( 'includes/generated/ran-admin-shell-footer.php', $provenance['files'] );
+		$this->assertArrayHasKey( $path, $provenance['files'] );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Change the owned fixture to exercise drift detection.
 		file_put_contents( $destination, 'drift', FILE_APPEND );
 		$this->assertFalse( SyncCommand::check( $config ) );
+	}
+
+	/** @return array<string, array{string}> */
+	public static function optional_php_files(): array {
+		return array(
+			'footer' => array( 'footer' ),
+			'menu'   => array( 'menu' ),
+		);
 	}
 
 	/** Legacy configuration emits exactly the two original resources. */
@@ -130,7 +144,7 @@ final class SyncCommandTest extends TestCase {
 		symlink( $this->root . '/outside', $this->root . '/linked' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create an owned directory to verify directory destinations are rejected.
 		mkdir( $this->root . '/existing-dir', 0777, true );
-		foreach ( array( 'section_navigation', 'footer' ) as $key ) {
+		foreach ( array( 'section_navigation', 'footer', 'menu' ) as $key ) {
 			foreach ( array( null, array(), '', '.', './', 'assets/.', 'assets/', 'assets/nav.js/', '../outside.js', 'C:nav.js', "assets/nav\0.js", "assets/nav.js\0", 'assets/./ran-admin-shell.css', 'linked/navigation.js', 'existing-dir' ) as $value ) {
 				$this->write_optional_configuration( $value, $key );
 				try {
@@ -592,7 +606,7 @@ final class SyncCommandTest extends TestCase {
 		}
 	}
 
-	/** @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string} */
+	/** @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string} */
 	private function load_configuration() {
 		return SyncCommand::load_configuration( $this->root . '/ran-admin-shell.json' );
 	}

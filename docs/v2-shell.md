@@ -1,9 +1,9 @@
 # Compact shell v2
 
 The v2 shell uses native PHP markup and public WordPress Design System tokens.
-It ships the same two required runtime resources as v1, PHP and CSS, and two
-optional ones: section navigation and a footer. There is no React bundle, shared
-runtime, automatic enqueue or change to the synchronization/provenance schema.
+It ships the same two required runtime resources as v1, PHP and CSS, and three
+optional ones: section navigation, a footer and a menu. There is no React bundle,
+shared runtime, automatic enqueue or change to the synchronization/provenance schema.
 Consumer pages can use WordPress UI alongside the shell without replacing
 destination links with tab widgets.
 
