@@ -634,6 +634,7 @@ body.admin-bar .ran-admin-shell {
 }
 
 .ran-admin-shell-footer__brand:focus {
+	border-radius: 3px;
 	box-shadow: none;
 }
 
