@@ -155,7 +155,7 @@ final class MenuContractTest extends TestCase {
 		$this->assertSame( 'abef328ed7b132e1f0b34d57b7a81ed2a015ddf2ec6027ebe192f2165daeecb8', hash( 'sha256', $shared[0] ), 'Older copies already out there depend on this part. Undo the change.' );
 
 		$this->sign_up( 'ran-turnstile' );
-		$builder = new ReflectionFunction( $GLOBALS['ran_apps_menu']['copies'][1] );
+		$builder = new ReflectionFunction( end( $GLOBALS['ran_apps_menu']['copies'] ) );
 		$this->assertSame( 1, $builder->getNumberOfRequiredParameters(), 'Older copies send the pages and nothing else.' );
 	}
 
@@ -202,7 +202,7 @@ final class MenuContractTest extends TestCase {
 		$file = (string) tempnam( sys_get_temp_dir(), 'ran-menu-' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the authoritative file to derive a later copy.
 		$source = (string) file_get_contents( dirname( __DIR__ ) . '/resources/admin-shell-menu.php' );
-		$source = str_replace( array( "['copies'][1]", "'RAN Apps'" ), array( "['copies'][10]", "'Newer Apps'" ), $source );
+		$source = str_replace( "'RAN Apps'", "'Newer Apps'", (string) preg_replace( "/\['copies'\]\[\d+\]/", "['copies'][10]", $source ) );
 		$this->assertStringContainsString( "['copies'][10]", $source );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the owned temporary copy.
 		file_put_contents( $file, $source );
