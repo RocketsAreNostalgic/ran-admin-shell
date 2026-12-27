@@ -52,7 +52,7 @@ final class SyncCommand {
 	/**
 	 * Copy canonical resources and write provenance.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string} $config Validated configuration.
 	 * @return void
 	 */
 	public static function sync( array $config ) {
@@ -79,7 +79,7 @@ final class SyncCommand {
 	/**
 	 * Check canonical bytes and provenance without changing the consumer.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string} $config Validated configuration.
 	 * @param bool  $immutable Require an immutable VCS lock reference.
 	 * @return bool
 	 */
@@ -148,7 +148,7 @@ final class SyncCommand {
 	 * Load and validate a consumer configuration.
 	 *
 	 * @param mixed $config_path Configuration path, converted to a string.
-	 * @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string}
+	 * @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string}
 	 */
 	public static function load_configuration( $config_path ) {
 		$config_path = (string) $config_path;
@@ -180,11 +180,15 @@ final class SyncCommand {
 			$paths[ $key ] = self::safe_destination( $root, $data[ $key ] );
 		}
 
-		if ( array_key_exists( 'section_navigation', $data ) ) {
-			if ( ! is_string( $data['section_navigation'] ) ) {
-				throw new \RuntimeException( 'Configuration section_navigation must be a string.' );
+		foreach ( array( 'section_navigation', 'footer' ) as $key ) {
+			if ( ! array_key_exists( $key, $data ) ) {
+				continue;
 			}
-			$paths['section_navigation'] = self::safe_destination( $root, $data['section_navigation'] );
+			if ( ! is_string( $data[ $key ] ) ) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Internal standalone CLI exception data; the CLI reports it to STDERR, not HTML.
+				throw new \RuntimeException( 'Configuration ' . $key . ' must be a string.' );
+			}
+			$paths[ $key ] = self::safe_destination( $root, $data[ $key ] );
 		}
 
 		$folded = array_map(
@@ -276,7 +280,7 @@ final class SyncCommand {
 	/**
 	 * Return destination-to-source mapping.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string} $config Validated configuration.
 	 * @return array<string, string>
 	 */
 	private static function resources( array $config ) {
@@ -288,13 +292,16 @@ final class SyncCommand {
 		if ( isset( $config['section_navigation'] ) ) {
 			$resources[ $config['section_navigation'] ] = $package_root . '/resources/section-navigation.js';
 		}
+		if ( isset( $config['footer'] ) ) {
+			$resources[ $config['footer'] ] = $package_root . '/resources/admin-shell-footer.php';
+		}
 		return $resources;
 	}
 
 	/**
 	 * Build deterministic provenance.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string} $config Validated configuration.
 	 * @param array<string, string> $resources Destination-to-source mapping.
 	 * @return array{schema:int,package:string,version:string,reference:string,files:array<string,string>}
 	 */

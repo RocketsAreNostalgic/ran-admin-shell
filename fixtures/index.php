@@ -53,6 +53,14 @@ if ( 'inverse' === $color_scheme && isset( $ran_admin_shell['logo'] ) ) {
 		include dirname( __DIR__ ) . '/resources/admin-shell.php';
 		?>
 		<div class="fixture-content" id="content" tabindex="-1">Consumer-owned page content</div>
+		<?php
+		$ran_admin_shell_footer = array(
+			'name'    => $ran_admin_shell['name'],
+			'version' => '1.2.0',
+		);
+		// phpcs:ignore PEAR.Files.IncludingFile.UseRequire -- Preserve the preview template include behavior while exercising the authoritative renderer.
+		include dirname( __DIR__ ) . '/resources/admin-shell-footer.php';
+		?>
 	</main>
 </body>
 </html>

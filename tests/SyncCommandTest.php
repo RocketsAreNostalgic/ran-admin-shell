@@ -95,6 +95,24 @@ final class SyncCommandTest extends TestCase {
 		$this->assertFalse( SyncCommand::check( $config ) );
 	}
 
+	/** The optional footer participates in sync, provenance and drift checks. */
+	public function test_optional_footer_export_and_drift(): void {
+		$this->write_optional_configuration( 'includes/generated/ran-admin-shell-footer.php', 'footer' );
+		$config      = $this->load_configuration();
+		$destination = $config['root'] . '/includes/generated/ran-admin-shell-footer.php';
+		$this->assertSame( $destination, $config['footer'] ?? null );
+		SyncCommand::sync( $config );
+		$this->assertFileEquals( dirname( __DIR__ ) . '/resources/admin-shell-footer.php', $destination );
+		$this->assertTrue( SyncCommand::check( $config ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Inspect exact owned provenance bytes.
+		$provenance = json_decode( (string) file_get_contents( $config['provenance'] ), true );
+		$this->assertCount( 3, $provenance['files'] );
+		$this->assertArrayHasKey( 'includes/generated/ran-admin-shell-footer.php', $provenance['files'] );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Change the owned fixture to exercise drift detection.
+		file_put_contents( $destination, 'drift', FILE_APPEND );
+		$this->assertFalse( SyncCommand::check( $config ) );
+	}
+
 	/** Legacy configuration emits exactly the two original resources. */
 	public function test_absent_optional_export_preserves_two_resource_provenance(): void {
 		$config = $this->load_configuration();
@@ -112,13 +130,15 @@ final class SyncCommandTest extends TestCase {
 		symlink( $this->root . '/outside', $this->root . '/linked' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create an owned directory to verify directory destinations are rejected.
 		mkdir( $this->root . '/existing-dir', 0777, true );
-		foreach ( array( null, array(), '', '.', './', 'assets/.', 'assets/', 'assets/nav.js/', '../outside.js', 'C:nav.js', "assets/nav\0.js", "assets/nav.js\0", 'assets/./ran-admin-shell.css', 'linked/navigation.js', 'existing-dir' ) as $value ) {
-			$this->write_optional_configuration( $value );
-			try {
-				$this->load_configuration();
-				$this->fail( 'Unsafe optional destination was accepted.' );
-			} catch ( RuntimeException $error ) {
-				$this->assertNotSame( '', $error->getMessage() );
+		foreach ( array( 'section_navigation', 'footer' ) as $key ) {
+			foreach ( array( null, array(), '', '.', './', 'assets/.', 'assets/', 'assets/nav.js/', '../outside.js', 'C:nav.js', "assets/nav\0.js", "assets/nav.js\0", 'assets/./ran-admin-shell.css', 'linked/navigation.js', 'existing-dir' ) as $value ) {
+				$this->write_optional_configuration( $value, $key );
+				try {
+					$this->load_configuration();
+					$this->fail( 'Unsafe optional destination was accepted.' );
+				} catch ( RuntimeException $error ) {
+					$this->assertNotSame( '', $error->getMessage() );
+				}
 			}
 		}
 	}
@@ -468,19 +488,24 @@ final class SyncCommandTest extends TestCase {
 		}
 	}
 
-	/** @param mixed $value Optional destination fixture. */
-	private function write_optional_configuration( $value ): void {
+	/**
+	 * Write a configuration that opts in to one optional resource.
+	 *
+	 * @param mixed  $value Optional destination fixture.
+	 * @param string $key   Optional resource key.
+	 */
+	private function write_optional_configuration( $value, $key = 'section_navigation' ): void {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the owned isolated configuration fixture.
 		file_put_contents(
 			$this->root . '/ran-admin-shell.json',
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Native JSON writes the standalone configuration fixture.
 			json_encode(
 				array(
-					'schema'             => 1,
-					'php'                => 'includes/generated/ran-admin-shell.php',
-					'css'                => 'assets/ran-admin-shell.css',
-					'provenance'         => 'includes/generated/ran-admin-shell.provenance.json',
-					'section_navigation' => $value,
+					'schema'     => 1,
+					'php'        => 'includes/generated/ran-admin-shell.php',
+					'css'        => 'assets/ran-admin-shell.css',
+					'provenance' => 'includes/generated/ran-admin-shell.provenance.json',
+					$key         => $value,
 				)
 			)
 		);
@@ -567,7 +592,7 @@ final class SyncCommandTest extends TestCase {
 		}
 	}
 
-	/** @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string} */
+	/** @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string} */
 	private function load_configuration() {
 		return SyncCommand::load_configuration( $this->root . '/ran-admin-shell.json' );
 	}
