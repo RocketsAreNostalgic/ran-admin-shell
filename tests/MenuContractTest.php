@@ -142,6 +142,24 @@ final class MenuContractTest extends TestCase {
 	}
 
 	/**
+	 * Copies of different ages call each other, so the part where they meet stays the same for good.
+	 *
+	 * If this fails and any plugin has shipped the menu, undo the change. Don't update the value here.
+	 */
+	public function test_the_part_that_copies_share_never_changes(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the authoritative file.
+		$source = (string) file_get_contents( dirname( __DIR__ ) . '/resources/admin-shell-menu.php' );
+		if ( 1 !== preg_match( "/^if \\( ! isset\\( \\\$GLOBALS\\['ran_apps_menu'\\].*?= \\\$ran_admin_shell_menu_page;$/ms", $source, $shared ) ) {
+			$this->fail( 'The shared part of the menu is missing.' );
+		}
+		$this->assertSame( 'abef328ed7b132e1f0b34d57b7a81ed2a015ddf2ec6027ebe192f2165daeecb8', hash( 'sha256', $shared[0] ), 'Older copies already out there depend on this part. Undo the change.' );
+
+		$this->sign_up( 'ran-turnstile' );
+		$builder = new ReflectionFunction( $GLOBALS['ran_apps_menu']['copies'][1] );
+		$this->assertSame( 1, $builder->getNumberOfRequiredParameters(), 'Older copies send the pages and nothing else.' );
+	}
+
+	/**
 	 * Changing the menu without raising its number would leave an older copy in charge on some sites.
 	 *
 	 * If this fails, raise the number in resources/admin-shell-menu.php, then update both values here.
@@ -150,7 +168,7 @@ final class MenuContractTest extends TestCase {
 		$file = dirname( __DIR__ ) . '/resources/admin-shell-menu.php';
 		$this->sign_up( 'ran-turnstile' );
 		$this->assertSame(
-			array( 1, '0d992ab818cbfe16acaaa53ee58989af9d5e1751707f4c4033c34c7b24985aef' ),
+			array( 1, 'b002e18826dbc4bf68cc44b5b8b328bcd292c29db4207effb8db47d150fe3a95' ),
 			array( array_key_last( $GLOBALS['ran_apps_menu']['copies'] ), hash_file( 'sha256', $file ) )
 		);
 	}

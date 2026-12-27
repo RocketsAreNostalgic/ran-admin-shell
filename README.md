@@ -3,7 +3,8 @@
 Build-time admin-shell resources for Rockets Are Nostalgic WordPress plugins.
 The v2 package provides a compact sticky identity header and contextual
 navigation using public WordPress Design System tokens, without a live
-cross-plugin runtime dependency. See [the v2 contract](docs/v2-shell.md) for
+cross-plugin runtime dependency. Only the optional menu is shared between
+plugins while WordPress runs. See [the v2 contract](docs/v2-shell.md) for
 navigation inputs, token fallbacks, sticky geometry and consumer adoption.
 
 Only a non-empty `name` is required. `home_url`, `strapline`, `logo`,

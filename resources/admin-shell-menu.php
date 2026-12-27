@@ -19,8 +19,10 @@ if ( ! isset( $ran_admin_shell_menu_page ) || ! is_array( $ran_admin_shell_menu_
 }
 
 /*
- * Older and newer copies meet here, so this part must never change: the name of the global, its two lists, the
- * hook and its priority, and the keys of a page. Add optional keys if you must, but don't rename or remove any.
+ * Older and newer copies meet here, so this part must never change once a plugin has shipped it: the name of the
+ * global, its two lists, the hook and its priority, and the keys of a page. Copies have whole numbers, the highest
+ * builds the menu, and it's called with the pages and nothing else. A page can gain optional keys, but don't rename
+ * or remove any.
  */
 if ( ! isset( $GLOBALS['ran_apps_menu'] ) ) {
 	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Every RAN plugin shares this one global.

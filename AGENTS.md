@@ -2,7 +2,9 @@
 
 This repository is a build-time Composer library for shared Rockets Are
 Nostalgic WordPress admin-shell resources. It is not an activatable WordPress
-plugin and must not register runtime hooks, globals, services or assets.
+plugin and must not register runtime hooks, globals, services or assets. The
+optional menu is the one exception: the plugins that use it share a global and
+an `admin_menu` action, because together they build one menu.
 
 Only the product name is required by the rendering contract. Optional values
 must disappear structurally when absent: no empty wrapper, control, grid track
