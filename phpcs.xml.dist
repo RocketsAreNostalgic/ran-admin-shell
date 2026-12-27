@@ -11,4 +11,6 @@
 	<config name="testVersion" value="8.0-"/>
 	<rule ref="RANWordPressLibrary"/>
 	<rule ref="RANOwnedMethods"/>
+	<!-- The shared ruleset leaves this out, but Plugin Check stops a plugin that includes a file with a finding. -->
+	<rule ref="WordPress.Security.ValidatedSanitizedInput"/>
 </ruleset>
