@@ -544,6 +544,53 @@ final class RenderContractTest extends TestCase {
 		$this->assertStringNotContainsString( 'phpcs:', $html );
 	}
 
+	/** The footer names the plugin, links the wordmark and hides the rocket from assistive technology. */
+	public function test_footer_shows_the_wordmark_plugin_and_version(): void {
+		$html = $this->render_footer(
+			array(
+				'name'    => 'Example & Co',
+				'version' => '1.2.3',
+			)
+		);
+		$this->assertSame( 1, preg_match( '~<a class="ran-admin-shell-footer__brand" href="https://github.com/RocketsAreNostalgic" dir="ltr">(.*?)</a>~s', $html, $link ) );
+		$this->assertSame( 'Rockets Are Nostalgic', trim( (string) preg_replace( '/<[^>]+>/', '', $link[1] ?? '' ) ) );
+		$this->assertStringContainsString( 'aria-hidden="true" focusable="false"', $link[1] ?? '' );
+		$this->assertStringContainsString( '<p class="ran-admin-shell-footer__plugin">Example &amp; Co 1.2.3</p>', $html );
+		// WordPress prints the page's one contentinfo landmark.
+		$this->assertStringNotContainsString( '<footer', $html );
+		$this->assertStringNotContainsString( 'phpcs:', $html );
+	}
+
+	/** Only the name is required, and without one there is no footer. */
+	public function test_footer_needs_only_a_name(): void {
+		$this->assertStringContainsString( '>Example</p>', $this->render_footer( array( 'name' => ' Example ' ) ) );
+		$this->assertStringContainsString(
+			'>Example</p>',
+			$this->render_footer(
+				array(
+					'name'    => 'Example',
+					'version' => array(),
+				)
+			)
+		);
+		foreach ( array( null, 'Example', array(), array( 'version' => '1.2.3' ), array( 'name' => ' ' ), array( 'name' => array() ) ) as $invalid ) {
+			$this->assertSame( '', $this->render_footer( $invalid ) );
+		}
+	}
+
+	/**
+	 * Render the optional footer in a local scope.
+	 *
+	 * @param mixed $configuration Deliberately valid or malformed renderer input.
+	 * @return string
+	 */
+	private function render_footer( $configuration ) {
+		$ran_admin_shell_footer = $configuration;
+		ob_start();
+		include dirname( __DIR__ ) . '/resources/admin-shell-footer.php';
+		return (string) ob_get_clean();
+	}
+
 	/**
 	 * Render the symbol-free resource in a local scope.
 	 *
