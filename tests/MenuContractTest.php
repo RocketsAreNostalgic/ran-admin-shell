@@ -168,7 +168,7 @@ final class MenuContractTest extends TestCase {
 		$file = dirname( __DIR__ ) . '/resources/admin-shell-menu.php';
 		$this->sign_up( 'ran-turnstile' );
 		$this->assertSame(
-			array( 1, 'b002e18826dbc4bf68cc44b5b8b328bcd292c29db4207effb8db47d150fe3a95' ),
+			array( 2, '8e66fef340bcccb633bd6848f9761db359866891ee406037a1fc970f0319ae62' ),
 			array( array_key_last( $GLOBALS['ran_apps_menu']['copies'] ), hash_file( 'sha256', $file ) )
 		);
 	}
