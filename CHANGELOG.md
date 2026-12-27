@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.2.2...v2.3.0) (2026-12-27)
+
+
+### Features
+
+* **footer:** add an optional shared footer ([#67](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/67)) ([b374f87](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/b374f871fdf4085247d2940c4358744c282dc670))
+* **menu:** add an optional shared RAN Apps menu ([#69](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/69)) ([9c66b65](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/9c66b65181905f63aeef65f384d5b8e033b37bc4))
+
 ## [2.2.2](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.2.1...v2.2.2) (2026-12-26)
 
 
