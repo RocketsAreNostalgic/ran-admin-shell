@@ -52,7 +52,7 @@ final class SyncCommand {
 	/**
 	 * Copy canonical resources and write provenance.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string,transitions?:string} $config Validated configuration.
 	 * @return void
 	 */
 	public static function sync( array $config ) {
@@ -79,7 +79,7 @@ final class SyncCommand {
 	/**
 	 * Check canonical bytes and provenance without changing the consumer.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string,transitions?:string} $config Validated configuration.
 	 * @param bool  $immutable Require an immutable VCS lock reference.
 	 * @return bool
 	 */
@@ -148,7 +148,7 @@ final class SyncCommand {
 	 * Load and validate a consumer configuration.
 	 *
 	 * @param mixed $config_path Configuration path, converted to a string.
-	 * @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string}
+	 * @return array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string,transitions?:string}
 	 */
 	public static function load_configuration( $config_path ) {
 		$config_path = (string) $config_path;
@@ -180,7 +180,7 @@ final class SyncCommand {
 			$paths[ $key ] = self::safe_destination( $root, $data[ $key ] );
 		}
 
-		foreach ( array( 'section_navigation', 'footer', 'menu' ) as $key ) {
+		foreach ( array( 'section_navigation', 'footer', 'menu', 'transitions' ) as $key ) {
 			if ( ! array_key_exists( $key, $data ) ) {
 				continue;
 			}
@@ -280,7 +280,7 @@ final class SyncCommand {
 	/**
 	 * Return destination-to-source mapping.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string,transitions?:string} $config Validated configuration.
 	 * @return array<string, string>
 	 */
 	private static function resources( array $config ) {
@@ -298,13 +298,16 @@ final class SyncCommand {
 		if ( isset( $config['menu'] ) ) {
 			$resources[ $config['menu'] ] = $package_root . '/resources/admin-shell-menu.php';
 		}
+		if ( isset( $config['transitions'] ) ) {
+			$resources[ $config['transitions'] ] = $package_root . '/resources/admin-shell-transitions.css';
+		}
 		return $resources;
 	}
 
 	/**
 	 * Build deterministic provenance.
 	 *
-	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string} $config Validated configuration.
+	 * @param array{php:string,css:string,provenance:string,root:string,section_navigation?:string,footer?:string,menu?:string,transitions?:string} $config Validated configuration.
 	 * @param array<string, string> $resources Destination-to-source mapping.
 	 * @return array{schema:int,package:string,version:string,reference:string,files:array<string,string>}
 	 */

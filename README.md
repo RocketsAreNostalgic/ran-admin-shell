@@ -86,8 +86,9 @@ vendor/bin/ran-admin-shell check --config=ran-admin-shell.json --immutable
 
 To update, run `composer update ran/admin-shell`, run `sync` again, and commit
 the updated copies and provenance file. If your plugin sets
-`navigation_variant` and wants cross-document page transitions, attach the
-`@view-transition` opt-in rule during `admin_enqueue_scripts`; see
+`navigation_variant` and wants cross-document page transitions, add
+`"transitions"` to `ran-admin-shell.json` and enqueue the synchronized
+stylesheet; see
 [Peer navigation and cross-document transitions](docs/v2-shell.md#peer-navigation-and-cross-document-transitions).
 Keep `vendor/` and this package out of installable WordPress plugin archives.
 
@@ -126,6 +127,26 @@ Add `"section_navigation": "assets/section-navigation.js"` to
 with `update({ animate, afterPaint })`, `snapshot()`, `transfer(previous)`, and
 `destroy()`. Consumers keep native links and authoritative current-page state;
 the controller animates only the decorative indicator.
+
+### Optional view-transitions stylesheet
+
+Add `"transitions": "assets/ran-admin-shell-transitions.css"` to
+`ran-admin-shell.json`, run `sync`, and enqueue the synchronized stylesheet
+after the main shell stylesheet on screens that use `navigation_variant`
+without breadcrumbs:
+
+```php
+wp_enqueue_style(
+	'ran-example-admin-shell-transitions',
+	plugins_url( 'assets/ran-admin-shell-transitions.css', EXAMPLE_FILE ),
+	array( 'ran-example-admin-shell' ),
+	EXAMPLE_VERSION
+);
+```
+
+This opts those screens into reduced-motion-guarded cross-document indicator
+transitions without adding a `<style>` element inside `<body>` or copying CSS
+into plugin code.
 
 ### Optional shared footer
 
@@ -188,8 +209,8 @@ highest copy number builds the menu for all of them.
 - Does not replace WordPress contextual Help or Screen Options, and ships no
   shared auxiliary drawers.
 - Does not emit `<style>` elements inside `<body>`; cross-document
-  `@view-transition` animations require the consumer to attach the opt-in rule
-  with `wp_add_inline_style()` during `admin_enqueue_scripts`.
+  `@view-transition` animations require the consumer to sync and enqueue the
+  optional `"transitions"` stylesheet during `admin_enqueue_scripts`.
 - Synchronized files carry no plugin text domain; consumers supply translated
   labels.
 

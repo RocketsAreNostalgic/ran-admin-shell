@@ -114,6 +114,17 @@ final class NavigationStylesContractTest extends TestCase {
 		);
 		$this->assertSame( 'ran-section-header-indicator', $view_transition['view-transition-name'] ?? null );
 
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact optional stylesheet bytes to verify the reduced-motion view-transition opt-in.
+		$transitions_css = (string) file_get_contents( dirname( __DIR__ ) . '/resources/admin-shell-transitions.css' );
+		$transitions_css = (string) preg_replace( '~/\*.*?\*/~s', '', $transitions_css );
+		$this->assertSame(
+			1,
+			preg_match(
+				'/^\s*@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{\s*::view-transition-old\(\s*root\s*\)\s*,\s*::view-transition-new\(\s*root\s*\)\s*\{\s*animation\s*:\s*none\s*;\s*\}\s*@view-transition\s*\{\s*navigation\s*:\s*auto\s*;\s*\}\s*\}\s*$/s',
+				$transitions_css
+			)
+		);
+
 		$forced_section = $this->find_declarations(
 			$rules,
 			'(forced-colors: active)',
