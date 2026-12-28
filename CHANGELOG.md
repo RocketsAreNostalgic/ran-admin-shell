@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.2](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.5.1...v2.5.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **menu:** keep Plugin Check passing with the shared menu ([#83](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/83)) ([a633fd2](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/a633fd2a163f1cfb9c97a2fc6d11f7c83f375d4c))
+
 ## [2.5.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.5.0...v2.5.1) (2026-12-28)
 
 
