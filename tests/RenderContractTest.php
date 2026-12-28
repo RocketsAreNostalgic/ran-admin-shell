@@ -33,17 +33,103 @@ final class RenderContractTest extends TestCase {
 			$this->assertSame( 2, substr_count( $html, 'class="ran-section-navigation__link"' ) );
 			$this->assertSame( 1, substr_count( $html, 'aria-current="page"' ) );
 			$this->assertSame( 1, substr_count( $html, '<span class="ran-section-navigation__indicator" aria-hidden="true"></span>' ) );
-			$this->assertStringContainsString( '@view-transition{navigation:auto}', $html );
-			$html = (string) preg_replace( '/<style>.*?<\/style>/s', '', $html );
+			$this->assertStringNotContainsString( '<style', $html );
+			$this->assertStringNotContainsString( '@view-transition', $html );
 			$this->assertSame( $legacy, str_replace( array( ' ran-section-navigation ran-section-navigation--' . $variant, ' class="ran-section-navigation__link"', '<span class="ran-section-navigation__indicator" aria-hidden="true"></span>' ), '', $html ) );
 			$args['breadcrumbs'] = array( array( 'label' => 'Current' ) );
 			$this->assertStringNotContainsString( 'ran-section-navigation', $this->render( $args ) );
-			$this->assertStringNotContainsString( '@view-transition', $this->render( $args ) );
+			$this->assertStringNotContainsString( '<style', $this->render( $args ) );
 			unset( $args['breadcrumbs'] );
 		}
 		$args['navigation'] = array();
 		$this->assertStringNotContainsString( 'ran-section-navigation', $this->render( $args ) );
-		$this->assertStringNotContainsString( '@view-transition', $this->render( $args ) );
+		$this->assertStringNotContainsString( '<style', $this->render( $args ) );
+	}
+
+	/** Actions default to WordPress .button and allow safe shell-level or per-action class overrides. */
+	public function test_action_classes_default_to_button_and_allow_safe_customization(): void {
+		$default = $this->render(
+			array(
+				'name'    => 'Example',
+				'actions' => array(
+					array(
+						'label' => 'Support',
+						'url'   => '/support',
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( '<a class="button" href="/support">Support</a>', $default );
+
+		$custom = $this->render(
+			array(
+				'name'         => 'Example',
+				'action_class' => '  ran-wp-ui-button   is-secondary  ran-wp-ui-button  ',
+				'actions'      => array(
+					array(
+						'label' => 'Docs',
+						'url'   => '/docs',
+					),
+					array(
+						'label' => 'Primary',
+						'url'   => '/primary',
+						'class' => 'ran-wp-ui-button is-primary',
+					),
+					array(
+						'label' => 'Mixed hostile',
+						'url'   => '/mixed',
+						'class' => 'ran-wp-ui-button bad" onclick="alert(1)',
+					),
+					array(
+						'label' => 'All invalid',
+						'url'   => '/fallback-shell',
+						'class' => 'bad" onclick="alert(1)',
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( '<a class="ran-wp-ui-button is-secondary" href="/docs">Docs</a>', $custom );
+		$this->assertStringContainsString( '<a class="ran-wp-ui-button is-primary" href="/primary">Primary</a>', $custom );
+		$this->assertStringContainsString( '<a class="ran-wp-ui-button" href="/mixed">Mixed hostile</a>', $custom );
+		$this->assertStringContainsString( '<a class="ran-wp-ui-button is-secondary" href="/fallback-shell">All invalid</a>', $custom );
+		$this->assertStringNotContainsString( 'class="button"', $custom );
+		$this->assertStringNotContainsString( 'onclick=', $custom );
+
+		foreach ( array( '', '   ', null, array(), 'bad" onclick="alert(1)' ) as $invalid_class ) {
+			$fallback = $this->render(
+				array(
+					'name'         => 'Example',
+					'action_class' => $invalid_class,
+					'actions'      => array(
+						array(
+							'label' => 'Support',
+							'url'   => '/support',
+							'class' => $invalid_class,
+						),
+					),
+				)
+			);
+			$this->assertStringContainsString( '<a class="button" href="/support">Support</a>', $fallback );
+		}
+	}
+
+	/** Consumer-supplied translated navigation_label replaces the English fallback and is escaped. */
+	public function test_navigation_label_uses_escaped_consumer_value_when_provided(): void {
+		$html = $this->render(
+			array(
+				'name'             => 'Example',
+				'navigation_label' => 'Sections "principal"',
+				'navigation'       => array(
+					array(
+						'label'   => 'Overview',
+						'url'     => '/overview',
+						'current' => true,
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( 'aria-label="Sections &quot;principal&quot;"', $html );
+		$this->assertStringNotContainsString( 'Plugin sections', $html );
 	}
 
 	/** Name-only is a complete shell with no reserved optional regions. */

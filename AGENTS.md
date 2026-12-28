@@ -84,7 +84,7 @@ selection uses its existing allowlist and does not require a mutation nonce.
 file, including tests and previews, and rejects blanket/persistent/legacy suppression
 comments without executing source. Preserve resource PHP bytes and the reviewed
 CSS alignment/synchronization boundary, immutable reference checks, destination/link fences, atomic replacement, cleanup and consumer removal
-proofs. Read docs/quality-acceptance.md before widening these boundaries. No package
+proofs. Read docs/checks.md before widening these boundaries. No package
 publication or consumer lock/provenance update follows from profile acceptance.
 
 ## Releases
