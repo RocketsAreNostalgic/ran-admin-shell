@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.5.0...v2.5.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **menu:** use our full name inside the shared menu ([#81](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/81)) ([1c49621](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/1c496215a3b882eae5ea49f4127f3f37635eda4e))
+
 ## [2.5.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.4.0...v2.5.0) (2026-12-28)
 
 
