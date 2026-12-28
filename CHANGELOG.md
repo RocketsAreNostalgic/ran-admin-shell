@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.3.1...v2.4.0) (2026-12-28)
+
+
+### Features
+
+* translate the shared menu name and make the header a div ([#74](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/74)) ([e7f5e18](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/e7f5e1806e06d42823a83ef5846223617906d6a6))
+
 ## [2.3.1](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.3.0...v2.3.1) (2026-12-27)
 
 
