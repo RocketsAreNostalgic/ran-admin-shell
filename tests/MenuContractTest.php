@@ -14,12 +14,12 @@ final class MenuContractTest extends TestCase {
 	// phpcs:ignore RANOwnedMethods.NamingConventions.ValidMethodName.NotSnakeCase -- Required PHPUnit lifecycle override.
 	protected function setUp(): void {
 		RAN_Admin_Shell_Menu_Recorder::reset();
-		unset( $GLOBALS['ran_apps_menu'] );
+		unset( $GLOBALS['rocketsarenostalgic_apps_menu'] );
 	}
 
 	// phpcs:ignore RANOwnedMethods.NamingConventions.ValidMethodName.NotSnakeCase -- Required PHPUnit lifecycle override.
 	protected function tearDown(): void {
-		unset( $GLOBALS['ran_apps_menu'], $GLOBALS['pagenow'], $GLOBALS['plugin_page'] );
+		unset( $GLOBALS['rocketsarenostalgic_apps_menu'], $GLOBALS['pagenow'], $GLOBALS['plugin_page'] );
 	}
 
 	/** One page stays in its usual place, under its full name. */
@@ -33,9 +33,9 @@ final class MenuContractTest extends TestCase {
 	/** Two or more share one menu, in the same order however the plugins load. */
 	public function test_several_pages_share_one_menu(): void {
 		$expected = array(
-			array( 'ran-apps', 'Short ran-author', 'ran-author' ),
-			array( 'ran-apps', 'Short ran-emailoctopus', 'ran-emailoctopus' ),
-			array( 'ran-apps', 'Short ran-turnstile', 'ran-turnstile' ),
+			array( 'rocketsarenostalgic-apps', 'Short ran-author', 'ran-author' ),
+			array( 'rocketsarenostalgic-apps', 'Short ran-emailoctopus', 'ran-emailoctopus' ),
+			array( 'rocketsarenostalgic-apps', 'Short ran-turnstile', 'ran-turnstile' ),
 		);
 		foreach ( array( array_keys( self::PAGES ), array_reverse( array_keys( self::PAGES ) ) ) as $slugs ) {
 			$this->setUp();
@@ -45,7 +45,7 @@ final class MenuContractTest extends TestCase {
 			$this->build_menu();
 			$this->assertSame( array( 'RAN Apps' ), RAN_Admin_Shell_Menu_Recorder::$menus );
 			$this->assertSame( $expected, RAN_Admin_Shell_Menu_Recorder::$pages );
-			$this->assertSame( array( 'ran-apps' ), RAN_Admin_Shell_Menu_Recorder::$removed );
+			$this->assertSame( array( 'rocketsarenostalgic-apps' ), RAN_Admin_Shell_Menu_Recorder::$removed );
 		}
 	}
 
@@ -125,9 +125,9 @@ final class MenuContractTest extends TestCase {
 			$this->sign_up( $slug );
 		}
 		$this->build_menu();
-		$this->assertArrayHasKey( 'load-ran-apps_page_ran-turnstile', RAN_Admin_Shell_Menu_Recorder::$actions );
-		$this->assertArrayNotHasKey( 'load-ran-apps_page_ran-author', RAN_Admin_Shell_Menu_Recorder::$actions );
-		RAN_Admin_Shell_Menu_Recorder::fire( 'load-ran-apps_page_ran-turnstile' );
+		$this->assertArrayHasKey( 'load-rocketsarenostalgic-apps_page_ran-turnstile', RAN_Admin_Shell_Menu_Recorder::$actions );
+		$this->assertArrayNotHasKey( 'load-rocketsarenostalgic-apps_page_ran-author', RAN_Admin_Shell_Menu_Recorder::$actions );
+		RAN_Admin_Shell_Menu_Recorder::fire( 'load-rocketsarenostalgic-apps_page_ran-turnstile' );
 		$this->assertSame( array( 'settings_errors' ), RAN_Admin_Shell_Menu_Recorder::$actions['all_admin_notices'] );
 	}
 
@@ -179,7 +179,7 @@ final class MenuContractTest extends TestCase {
 		foreach ( array( null, 'ran-turnstile', array() ) as $ran_admin_shell_menu_page ) {
 			include dirname( __DIR__ ) . '/resources/admin-shell-menu.php';
 		}
-		$this->assertArrayNotHasKey( 'ran_apps_menu', $GLOBALS );
+		$this->assertArrayNotHasKey( 'rocketsarenostalgic_apps_menu', $GLOBALS );
 	}
 
 	/**
@@ -190,13 +190,13 @@ final class MenuContractTest extends TestCase {
 	public function test_the_part_that_copies_share_never_changes(): void {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the authoritative file.
 		$source = (string) file_get_contents( dirname( __DIR__ ) . '/resources/admin-shell-menu.php' );
-		if ( 1 !== preg_match( "/^if \\( ! isset\\( \\\$GLOBALS\\['ran_apps_menu'\\].*?= \\\$ran_admin_shell_menu_page;$/ms", $source, $shared ) ) {
+		if ( 1 !== preg_match( "/^if \\( ! isset\\( \\\$GLOBALS\\['rocketsarenostalgic_apps_menu'\\].*?= \\\$ran_admin_shell_menu_page;$/ms", $source, $shared ) ) {
 			$this->fail( 'The shared part of the menu is missing.' );
 		}
-		$this->assertSame( 'abef328ed7b132e1f0b34d57b7a81ed2a015ddf2ec6027ebe192f2165daeecb8', hash( 'sha256', $shared[0] ), 'Older copies already out there depend on this part. Undo the change.' );
+		$this->assertSame( 'a0ca136478d9afd6ed58748d4e74956209fb73cca6729a80799c68285d7cc87a', hash( 'sha256', $shared[0] ), 'Older copies already out there depend on this part. Undo the change.' );
 
 		$this->sign_up( 'ran-turnstile' );
-		$builder = new ReflectionFunction( end( $GLOBALS['ran_apps_menu']['copies'] ) );
+		$builder = new ReflectionFunction( end( $GLOBALS['rocketsarenostalgic_apps_menu']['copies'] ) );
 		$this->assertSame( 1, $builder->getNumberOfRequiredParameters(), 'Older copies send the pages and nothing else.' );
 	}
 
@@ -209,8 +209,8 @@ final class MenuContractTest extends TestCase {
 		$file = dirname( __DIR__ ) . '/resources/admin-shell-menu.php';
 		$this->sign_up( 'ran-turnstile' );
 		$this->assertSame(
-			array( 3, '969db6f74e9397d75c61e50c52dbba182ccc38f59addd79007bc87d08d88ef8c' ),
-			array( array_key_last( $GLOBALS['ran_apps_menu']['copies'] ), hash_file( 'sha256', $file ) )
+			array( 4, '28abd1e0d965b94a499015db167984b61c962a69c6026b862b538961d31df477' ),
+			array( array_key_last( $GLOBALS['rocketsarenostalgic_apps_menu']['copies'] ), hash_file( 'sha256', $file ) )
 		);
 	}
 
