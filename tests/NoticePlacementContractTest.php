@@ -24,15 +24,15 @@ final class NoticePlacementContractTest extends TestCase {
 			$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[@id="screen-meta-links"]/div[@id="contextual-help-link-wrap" and contains(@class,"screen-meta-toggle")]/button[@id="contextual-help-link" and @aria-controls="contextual-help-wrap"])' ), $case );
 			$this->assertSame( 1.0, $xpath->evaluate( 'count(//hr[@class="wp-header-end"])' ), $case );
 			$this->assertSame( 1.0, $xpath->evaluate( 'count(//h1)' ), $case );
-			$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[@class="ran-admin-shell-notices"]/following-sibling::header)' ), $case );
+			$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[@class="ran-admin-shell-notices"]/following-sibling::div[.//h1[@class="ran-admin-shell__title"]])' ), $case );
 			$this->assertSame( 1.0, $xpath->evaluate( 'count(//form//p[@id="form-feedback"])' ), $case );
 			$this->assertSame( 1.0, $xpath->evaluate( 'count(//tr//div[@id="row-feedback"])' ), $case );
 			$this->assertStringNotContainsString( 'phpcs:', $html );
 			if ( in_array( $case, array( 'owned-only', 'combined', 'mixed' ), true ) ) {
-				$this->assertSame( 1.0, $xpath->evaluate( 'count(//header/following-sibling::div//div[@id="owned-notice" and contains(@class,"inline")])' ), $case );
+				$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[.//h1[@class="ran-admin-shell__title"]]/following-sibling::div//div[@id="owned-notice" and contains(@class,"inline")])' ), $case );
 			}
 			if ( in_array( $case, array( 'global-only', 'combined', 'mixed', 'updated', 'error', 'update-nag' ), true ) ) {
-				$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[@id="global-notice"]/following-sibling::header)' ), $case );
+				$this->assertSame( 1.0, $xpath->evaluate( 'count(//div[@id="global-notice"]/following-sibling::div[.//h1[@class="ran-admin-shell__title"]])' ), $case );
 			}
 			$expected_nags = 'update-nag' === $case ? 1.0 : 0.0;
 			$this->assertSame( $expected_nags, $xpath->evaluate( 'count(//main/div[@id="core-update-nag" and contains(@class,"update-nag") and contains(@class,"inline")]/following-sibling::div[@class="ran-admin-shell-notices"])' ), $case );
@@ -41,6 +41,6 @@ final class NoticePlacementContractTest extends TestCase {
 	}
 
 	public function test_resource_php_bytes_are_preserved(): void {
-		$this->assertSame( 'c8f57dcd7df21810a4cc185cb7358e70efb5ddcdbb1ce1c99101600369c5f2ac', hash_file( 'sha256', dirname( __DIR__ ) . '/resources/admin-shell.php' ) );
+		$this->assertSame( 'ad58e67fdbd6a9052829b83827954743a587a65bd32afb75359ec24a4d645bd7', hash_file( 'sha256', dirname( __DIR__ ) . '/resources/admin-shell.php' ) );
 	}
 }

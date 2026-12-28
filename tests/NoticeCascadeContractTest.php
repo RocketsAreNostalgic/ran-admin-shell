@@ -26,7 +26,7 @@ CSS;
 <div id="screen-meta-links"></div>
 {before}
 <div data-probe="destination" class="ran-admin-shell-notices"><hr data-probe="marker" class="wp-header-end">{moved}</div>
-<header class="ran-admin-shell"><div class="ran-admin-shell__inner"></div></header>
+<div class="ran-admin-shell"><div class="ran-admin-shell__inner"></div></div>
 <div data-probe="wrap" class="wrap"><div data-probe="owned" class="notice inline"></div></div>
 </div></div></div></div></div></body></html>
 HTML;

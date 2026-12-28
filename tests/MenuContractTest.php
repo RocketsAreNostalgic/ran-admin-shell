@@ -49,6 +49,34 @@ final class MenuContractTest extends TestCase {
 		}
 	}
 
+	/** The menu has the first translated name, from a plugin whose page the person can open. */
+	public function test_menu_uses_the_first_translated_name(): void {
+		foreach (
+			array(
+				array( array( 'ran-turnstile' => 'Apps RAN' ), 'Apps RAN' ),
+				array( array_fill_keys( array_keys( self::PAGES ), 'RAN Apps' ), 'RAN Apps' ),
+				array( array_fill_keys( array_keys( self::PAGES ), '' ), 'RAN Apps' ),
+				array(
+					array(
+						'ran-turnstile'    => 'Second',
+						'ran-emailoctopus' => 'First',
+						'ran-author'       => 'RAN Apps',
+					),
+					'First',
+				),
+			) as list( $names, $expected )
+		) {
+			foreach ( array( array_keys( self::PAGES ), array_reverse( array_keys( self::PAGES ) ) ) as $slugs ) {
+				$this->setUp();
+				foreach ( $slugs as $slug ) {
+					$this->sign_up( $slug, null, isset( $names[ $slug ] ) ? array( 'menu_title' => $names[ $slug ] ) : array() );
+				}
+				$this->build_menu();
+				$this->assertSame( array( $expected ), RAN_Admin_Shell_Menu_Recorder::$menus );
+			}
+		}
+	}
+
 	/** Only pages the person can open count, and the others keep WordPress's own access message. */
 	public function test_pages_a_person_cannot_open_do_not_count(): void {
 		RAN_Admin_Shell_Menu_Recorder::$capabilities = array( 'edit_posts' );
@@ -168,7 +196,7 @@ final class MenuContractTest extends TestCase {
 		$file = dirname( __DIR__ ) . '/resources/admin-shell-menu.php';
 		$this->sign_up( 'ran-turnstile' );
 		$this->assertSame(
-			array( 2, '8e66fef340bcccb633bd6848f9761db359866891ee406037a1fc970f0319ae62' ),
+			array( 3, '2820937cdae408394a92b980ab3538fd077c1dfccfff998892b86fd9596eeea1' ),
 			array( array_key_last( $GLOBALS['ran_apps_menu']['copies'] ), hash_file( 'sha256', $file ) )
 		);
 	}
@@ -178,8 +206,9 @@ final class MenuContractTest extends TestCase {
 	 *
 	 * @param string      $slug Page slug.
 	 * @param string|null $file Copy of the menu file that this plugin has.
+	 * @param array<string, string> $optional Optional keys.
 	 */
-	private function sign_up( string $slug, $file = null ): void {
+	private function sign_up( string $slug, $file = null, array $optional = array() ): void {
 		$ran_admin_shell_menu_page = array(
 			'slug'        => $slug,
 			'title'       => 'Full ' . $slug,
@@ -187,7 +216,7 @@ final class MenuContractTest extends TestCase {
 			'capability'  => self::PAGES[ $slug ][0],
 			'callback'    => '__return_null',
 			'parent'      => self::PAGES[ $slug ][1],
-		);
+		) + $optional;
 		include $file ?? dirname( __DIR__ ) . '/resources/admin-shell-menu.php';
 	}
 

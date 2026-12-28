@@ -52,6 +52,7 @@ final class RenderContractTest extends TestCase {
 
 		$this->assertSame( 1, substr_count( $html, '<h1 ' ) );
 		$this->assertStringContainsString( 'ran-admin-shell--name-only', $html );
+		$this->assertStringNotContainsString( '<header', $html, 'WordPress provides the page\'s one banner landmark.' );
 		$this->assertStringContainsString( 'RAN Example', $html );
 		$this->assertStringNotContainsString( '__strapline', $html );
 		$this->assertStringNotContainsString( '__logo', $html );
