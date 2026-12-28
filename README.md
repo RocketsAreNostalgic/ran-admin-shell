@@ -244,8 +244,9 @@ highest copy number builds the menu for all of them.
 
 ## License
 
-Licensed under [GPL-2.0-or-later](LICENSE). That doesn't cover the Rockets Are
-Nostalgic™ names and logos, which are our trademarks.
+Licensed under [GPL-2.0-or-later](LICENSE), including the images. Rockets Are
+Nostalgic™ and our logos are our trademarks, and the license doesn't give
+permission to use them as your own brand.
 
 WordPress is a trademark of the WordPress Foundation; RAN Admin Shell is
 independent and isn't affiliated with or endorsed by WordPress.
