@@ -132,21 +132,28 @@ the controller animates only the decorative indicator.
 
 Add `"transitions": "assets/ran-admin-shell-transitions.css"` to
 `ran-admin-shell.json`, run `sync`, and enqueue the synchronized stylesheet
-after the main shell stylesheet on screens that use `navigation_variant`
-without breadcrumbs:
+conditionally after the main shell stylesheet on the section-navigation screens
+that use `navigation_variant` without breadcrumbs (both the departing and
+arriving pages must load it; skip it on breadcrumb sub-pages and unrelated
+admin screens):
 
 ```php
-wp_enqueue_style(
-	'ran-example-admin-shell-transitions',
-	plugins_url( 'assets/ran-admin-shell-transitions.css', EXAMPLE_FILE ),
-	array( 'ran-example-admin-shell' ),
-	EXAMPLE_VERSION
-);
+add_action( 'admin_enqueue_scripts', static function ( string $hook_suffix ): void {
+	if ( ! str_ends_with( $hook_suffix, '_page_ran-example' ) ) {
+		return;
+	}
+
+	wp_enqueue_style(
+		'ran-example-admin-shell-transitions',
+		plugins_url( 'assets/ran-admin-shell-transitions.css', EXAMPLE_FILE ),
+		array( 'ran-example-admin-shell' ),
+		EXAMPLE_VERSION
+	);
+} );
 ```
 
 This opts those screens into reduced-motion-guarded cross-document indicator
-transitions without adding a `<style>` element inside `<body>` or copying CSS
-into plugin code.
+transitions while keeping transitions off unrelated admin pages.
 
 ### Optional shared footer
 

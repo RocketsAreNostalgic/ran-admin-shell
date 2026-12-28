@@ -117,23 +117,31 @@ stylesheet during `admin_enqueue_scripts`:
 ```
 
 ```php
-wp_enqueue_style(
-	'ran-example-admin-shell',
-	plugins_url( 'assets/ran-admin-shell.css', EXAMPLE_FILE ),
-	array(),
-	EXAMPLE_VERSION
-);
-wp_enqueue_style(
-	'ran-example-admin-shell-transitions',
-	plugins_url( 'assets/ran-admin-shell-transitions.css', EXAMPLE_FILE ),
-	array( 'ran-example-admin-shell' ),
-	EXAMPLE_VERSION
-);
+add_action( 'admin_enqueue_scripts', static function ( string $hook_suffix ): void {
+	if ( ! str_ends_with( $hook_suffix, '_page_ran-example' ) ) {
+		return;
+	}
+
+	wp_enqueue_style(
+		'ran-example-admin-shell',
+		plugins_url( 'assets/ran-admin-shell.css', EXAMPLE_FILE ),
+		array(),
+		EXAMPLE_VERSION
+	);
+	wp_enqueue_style(
+		'ran-example-admin-shell-transitions',
+		plugins_url( 'assets/ran-admin-shell-transitions.css', EXAMPLE_FILE ),
+		array( 'ran-example-admin-shell' ),
+		EXAMPLE_VERSION
+	);
+} );
 ```
 
-Because the rule lives in its own optional stylesheet, consumers keep
-transitions scoped to screens using `navigation_variant` without copying CSS
-into plugin code or enabling view transitions on unrelated admin pages.
+Always guard the enqueue to the exact section-navigation screens without
+breadcrumbs (both the page being left and the page being opened must load the
+stylesheet for a cross-document transition to run). Leaving it unenqueued on
+breadcrumb sub-pages and other admin screens keeps transitions scoped to the
+intended peer-navigation views.
 
 ### Breadcrumbs and navigation labels
 

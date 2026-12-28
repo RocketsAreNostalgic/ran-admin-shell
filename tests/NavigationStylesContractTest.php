@@ -114,16 +114,26 @@ final class NavigationStylesContractTest extends TestCase {
 		);
 		$this->assertSame( 'ran-section-header-indicator', $view_transition['view-transition-name'] ?? null );
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact optional stylesheet bytes to verify the reduced-motion view-transition opt-in.
-		$transitions_css = (string) file_get_contents( dirname( __DIR__ ) . '/resources/admin-shell-transitions.css' );
-		$transitions_css = (string) preg_replace( '~/\*.*?\*/~s', '', $transitions_css );
+		$transition_rules = $this->parse_rules( 'admin-shell-transitions.css' );
+		$this->assertCount( 2, $transition_rules );
 		$this->assertSame(
-			1,
-			preg_match(
-				'/^\s*@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)\s*\{\s*::view-transition-old\(\s*root\s*\)\s*,\s*::view-transition-new\(\s*root\s*\)\s*\{\s*animation\s*:\s*none\s*;\s*\}\s*@view-transition\s*\{\s*navigation\s*:\s*auto\s*;\s*\}\s*\}\s*$/s',
-				$transitions_css
+			array( 'navigation' => 'auto' ),
+			$this->find_declarations(
+				$transition_rules,
+				'(prefers-reduced-motion: no-preference)',
+				'@view-transition'
 			)
 		);
+		foreach ( array( '::view-transition-old(root)', '::view-transition-new(root)' ) as $root_selector ) {
+			$this->assertSame(
+				array( 'animation' => 'none' ),
+				$this->find_declarations(
+					$transition_rules,
+					'(prefers-reduced-motion: no-preference)',
+					$root_selector
+				)
+			);
+		}
 
 		$forced_section = $this->find_declarations(
 			$rules,
@@ -314,13 +324,14 @@ final class NavigationStylesContractTest extends TestCase {
 	}
 
 	/**
-	 * Parse every top-level and @media rule from the authoritative stylesheet.
+	 * Parse every top-level and @media rule from a package stylesheet.
 	 *
+	 * @param string $filename Stylesheet filename inside resources/.
 	 * @return list<array{media: string, selectors: list<string>, declarations: array<string, string>}>
 	 */
-	private function parse_rules(): array {
+	private function parse_rules( string $filename = 'admin-shell.css' ): array {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read exact native stylesheet bytes to verify CSS custom-property and selector contracts.
-		$css     = (string) file_get_contents( dirname( __DIR__ ) . '/resources/admin-shell.css' );
+		$css     = (string) file_get_contents( dirname( __DIR__ ) . '/resources/' . $filename );
 		$css     = (string) preg_replace( '~/\*.*?\*/~s', '', $css );
 		$pattern = '/@media\s*[^{]+\{(?:[^{}]*\{[^{}]*\})*\s*\}|[^{}]+\{[^{}]*\}/';
 		preg_match_all( $pattern, $css, $blocks );
