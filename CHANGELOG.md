@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.5.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.4.0...v2.5.0) (2026-12-28)
+
+
+### Features
+
+* **shell:** ship optional view-transitions stylesheet ([#79](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/79)) ([fc42327](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/fc42327fd5331cfbbdff3e9cef4dc51d301d35a7))
+
+
+### Bug Fixes
+
+* **shell:** drop inline style, allow action classes, align docs ([#76](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/76)) ([c91a8c2](https://github.com/RocketsAreNostalgic/ran-admin-shell/commit/c91a8c241030339c0d73a03e3ba1cffeb7554fbd)), closes [#49](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/49) [#57](https://github.com/RocketsAreNostalgic/ran-admin-shell/issues/57)
+
 ## [2.4.0](https://github.com/RocketsAreNostalgic/ran-admin-shell/compare/v2.3.1...v2.4.0) (2026-12-28)
 
 
