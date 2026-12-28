@@ -59,7 +59,7 @@ merely because a consumer loads the Shell stylesheet.
 For a hierarchical page, provide `breadcrumbs` instead:
 
 ```php
-$ran_admin_shell['breadcrumbs_label'] = 'Breadcrumbs';
+$ran_admin_shell['breadcrumbs_label'] = __( 'Breadcrumbs', 'consumer-text-domain' );
 $ran_admin_shell['breadcrumbs'] = array(
     array( 'label' => 'Overview', 'url' => $overview_url ),
     array( 'label' => 'Settings', 'url' => $settings_url ),

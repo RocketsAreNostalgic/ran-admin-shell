@@ -61,15 +61,18 @@ add_action( 'admin_menu', static function (): void {
 		'capability'  => 'manage_options',
 		'callback'    => 'ran_example_render_page',
 		'parent'      => 'options-general.php', // Where it goes by itself.
+		'menu_title'  => __( 'RAN Apps', 'ran-example' ), // Optional. The shared menu's name.
 	);
 	include EXAMPLE_PATH . 'includes/generated/ran-admin-shell-menu.php';
 } );
 ```
 
-All six are required. Because the page can move:
+The first six are required. The shared menu has one name, so it uses the first translated `menu_title`, in the order of the plugins' slugs, from a plugin whose page the person can open. Without one, it's called RAN Apps. `admin_menu` runs late enough for WordPress to load translations.
+
+Because the page can move:
 
 - Link to it with `admin_url( 'admin.php?page=ran-example' )`, which works in both places. Addresses under Settings or Users redirect there once the page has moved.
-- The page's hook also changes. To load styles, check for `str_ends_with( $hook_suffix, '_page_ran-example' )`.
+- The page's hook also changes, and starts with the menu's translated name. To load styles, check for `str_ends_with( $hook_suffix, '_page_ran-example' )`.
 
 Several plugins on a site can have different versions of this file. The newest one builds the menu for all of them, so updating one plugin updates the menu. That only works while they all sign up in the same way: the comment in `resources/admin-shell-menu.php` says which part can't change. Raise the copy's number whenever you change the rest.
 
@@ -118,8 +121,11 @@ $ran_admin_shell = array(
 );
 ```
 
-The consumer owns the labels, URLs, current-page decision and permissions. The
-shell validates and renders supplied items, and marks at most one item as current.
+The consumer owns the labels, URLs, current-page decision and permissions. Always
+pass a translated `navigation_label`, and a translated `breadcrumbs_label` with
+breadcrumbs. Screen readers announce them, and without them the shell falls back
+to "Plugin sections" and "Breadcrumbs" in English. The shell validates and
+renders supplied items, and marks at most one item as current.
 Valid `breadcrumbs` replace peer navigation with linked ancestors and a current
 text item; see [the complete input contract](docs/v2-shell.md#identity-and-navigation).
 

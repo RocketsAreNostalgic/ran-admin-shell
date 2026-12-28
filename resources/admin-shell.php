@@ -97,8 +97,9 @@ if ( '' !== $ran_admin_shell_navigation_variant && $ran_admin_shell_navigation &
 		. '::view-transition-old(root),::view-transition-new(root){animation:none}'
 		. '}</style>';
 }
+// Not a <header>: inside WordPress's main landmark, axe reports one as a misplaced banner.
 ?>
-<header class="ran-admin-shell<?php echo '' === $ran_admin_shell_strapline ? ' ran-admin-shell--name-only' : ''; ?><?php echo isset( $ran_admin_shell['color_scheme'] ) && 'inverse' === $ran_admin_shell['color_scheme'] ? ' ran-admin-shell--inverse' : ''; ?>">
+<div class="ran-admin-shell<?php echo '' === $ran_admin_shell_strapline ? ' ran-admin-shell--name-only' : ''; ?><?php echo isset( $ran_admin_shell['color_scheme'] ) && 'inverse' === $ran_admin_shell['color_scheme'] ? ' ran-admin-shell--inverse' : ''; ?>">
 	<?php if ( $ran_admin_shell_has_background ) : ?>
 		<img class="ran-admin-shell__background" src="<?php echo esc_url( trim( (string) $ran_admin_shell_background['url'] ) ); ?>" width="<?php echo esc_attr( (string) (int) $ran_admin_shell_background['width'] ); ?>" height="<?php echo esc_attr( (string) (int) $ran_admin_shell_background['height'] ); ?>" alt="" aria-hidden="true" />
 	<?php endif; ?>
@@ -167,4 +168,4 @@ if ( '' !== $ran_admin_shell_navigation_variant && $ran_admin_shell_navigation &
 			<?php endforeach; ?>
 		</nav>
 	<?php endif; ?>
-</header>
+</div>
