@@ -5,11 +5,11 @@
 ---
 
 The v2 shell uses native PHP markup and public WordPress Design System tokens.
-It ships two required runtime resources (PHP and CSS) and three optional ones:
-section navigation, a footer, and a shared menu. There is no React bundle,
-automatic asset enqueue, or runtime cross-plugin dependency other than the
-optional shared menu. Consumer pages can use WordPress UI alongside the shell
-without replacing destination links with tab widgets.
+It ships two required runtime resources (PHP and CSS) and four optional ones:
+section navigation, view transitions, a footer, and a shared menu. There is no
+React bundle, automatic asset enqueue, or runtime cross-plugin dependency other
+than the optional shared menu. Consumer pages can use WordPress UI alongside
+the shell without replacing destination links with tab widgets.
 
 ## Identity and navigation
 
@@ -101,23 +101,47 @@ The shell template never emits `<style>` elements inside `<body>`. The
 stylesheet registers `view-transition-name: ran-section-header-indicator` on
 the opted-in indicator under `@media (prefers-reduced-motion: no-preference)`,
 which stays inert until the document opts into cross-document view transitions.
-Consumers that want cross-document transitions on section-navigation screens
-without breadcrumbs should register or enqueue their admin-shell stylesheet
-first during `admin_enqueue_scripts` (otherwise `wp_add_inline_style()` returns
-`false` and adds nothing), then attach the document opt-in:
+To enable cross-document transitions on section-navigation screens without
+breadcrumbs, add the optional `"transitions"` output to `ran-admin-shell.json`,
+run `sync`, and enqueue the synchronized stylesheet after the main shell
+stylesheet during `admin_enqueue_scripts`:
+
+```json
+{
+	"schema": 1,
+	"php": "includes/generated/ran-admin-shell.php",
+	"css": "assets/ran-admin-shell.css",
+	"transitions": "assets/ran-admin-shell-transitions.css",
+	"provenance": "includes/generated/ran-admin-shell.provenance.json"
+}
+```
 
 ```php
-wp_enqueue_style(
-	'ran-example-admin-shell',
-	plugins_url( 'assets/ran-admin-shell.css', EXAMPLE_FILE ),
-	array(),
-	EXAMPLE_VERSION
-);
-wp_add_inline_style(
-	'ran-example-admin-shell',
-	'@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }'
-);
+add_action( 'admin_enqueue_scripts', static function ( string $hook_suffix ): void {
+	if ( ! str_ends_with( $hook_suffix, '_page_ran-example' ) ) {
+		return;
+	}
+
+	wp_enqueue_style(
+		'ran-example-admin-shell',
+		plugins_url( 'assets/ran-admin-shell.css', EXAMPLE_FILE ),
+		array(),
+		EXAMPLE_VERSION
+	);
+	wp_enqueue_style(
+		'ran-example-admin-shell-transitions',
+		plugins_url( 'assets/ran-admin-shell-transitions.css', EXAMPLE_FILE ),
+		array( 'ran-example-admin-shell' ),
+		EXAMPLE_VERSION
+	);
+} );
 ```
+
+Always guard the enqueue to the exact section-navigation screens without
+breadcrumbs (both the page being left and the page being opened must load the
+stylesheet for a cross-document transition to run). Leaving it unenqueued on
+breadcrumb sub-pages and other admin screens keeps transitions scoped to the
+intended peer-navigation views.
 
 ### Breadcrumbs and navigation labels
 
