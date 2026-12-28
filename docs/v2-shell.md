@@ -61,6 +61,11 @@ Only ASCII class tokens matching `[A-Za-z0-9_-]+` are retained, deduplicated,
 and escaped with `esc_attr()`. Blank, non-scalar, or invalid values fall back
 to `action_class` and then to `button`.
 
+Replacing `button` also drops the shell's inverse, hover, and `forced-colors`
+action rules (only the shell's generic focus outline remains). Your custom
+classes must supply colors, hover, and `forced-colors` styles with at least
+4.5:1 text contrast in both `light` and `inverse` color schemes.
+
 ### Peer navigation and cross-document transitions
 
 Use `navigation` for peer page destinations. The selected link is underlined
@@ -97,10 +102,17 @@ stylesheet registers `view-transition-name: ran-section-header-indicator` on
 the opted-in indicator under `@media (prefers-reduced-motion: no-preference)`,
 which stays inert until the document opts into cross-document view transitions.
 Consumers that want cross-document transitions on section-navigation screens
-without breadcrumbs should attach the document opt-in during
-`admin_enqueue_scripts` via `wp_add_inline_style()`:
+without breadcrumbs should register or enqueue their admin-shell stylesheet
+first during `admin_enqueue_scripts` (otherwise `wp_add_inline_style()` returns
+`false` and adds nothing), then attach the document opt-in:
 
 ```php
+wp_enqueue_style(
+	'ran-example-admin-shell',
+	plugins_url( 'assets/ran-admin-shell.css', EXAMPLE_FILE ),
+	array(),
+	EXAMPLE_VERSION
+);
 wp_add_inline_style(
 	'ran-example-admin-shell',
 	'@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }'

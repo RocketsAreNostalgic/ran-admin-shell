@@ -73,6 +73,7 @@ add `ran-admin-shell.json`, run `sync`, and commit the synchronized files and
 provenance manifest:
 
 ```sh
+composer config repositories.ran-admin-shell vcs https://github.com/RocketsAreNostalgic/ran-admin-shell.git
 composer require --dev ran/admin-shell
 vendor/bin/ran-admin-shell sync --config=ran-admin-shell.json
 ```
@@ -83,9 +84,12 @@ Verify in CI that committed copies match the locked package revision:
 vendor/bin/ran-admin-shell check --config=ran-admin-shell.json --immutable
 ```
 
-To update, bump `ran/admin-shell` in `composer.lock`, run `sync` again, and
-commit the updated copies and provenance file. Keep `vendor/` and this package
-out of installable WordPress plugin archives.
+To update, run `composer update ran/admin-shell`, run `sync` again, and commit
+the updated copies and provenance file. If your plugin sets
+`navigation_variant` and wants cross-document page transitions, attach the
+`@view-transition` opt-in rule during `admin_enqueue_scripts`; see
+[Peer navigation and cross-document transitions](docs/v2-shell.md#peer-navigation-and-cross-document-transitions).
+Keep `vendor/` and this package out of installable WordPress plugin archives.
 
 ## Usage
 
@@ -131,7 +135,7 @@ Add `"footer": "includes/generated/ran-admin-shell-footer.php"` to
 
 ```php
 $ran_admin_shell_footer = array(
-	'name'    => 'Example for Jetpack Forms',
+	'name'    => 'Example for Forms',
 	'version' => EXAMPLE_VERSION,
 );
 include EXAMPLE_PATH . 'includes/generated/ran-admin-shell-footer.php';
@@ -151,7 +155,7 @@ default priority instead of calling `add_options_page()`:
 add_action( 'admin_menu', static function (): void {
 	$ran_admin_shell_menu_page = array(
 		'slug'        => 'ran-example',
-		'title'       => __( 'RAN Example for Jetpack Forms', 'ran-example' ),
+		'title'       => __( 'RAN Example for Forms', 'ran-example' ),
 		'short_title' => __( 'Example', 'ran-example' ),
 		'capability'  => 'manage_options',
 		'callback'    => 'ran_example_render_page',
@@ -161,6 +165,12 @@ add_action( 'admin_menu', static function (): void {
 	include EXAMPLE_PATH . 'includes/generated/ran-admin-shell-menu.php';
 } );
 ```
+
+The first six keys (`slug`, `title`, `short_title`, `capability`, `callback`,
+and `parent`) are required; `menu_title` is optional. When grouped, the shared
+top-level menu uses the first non-default `menu_title` across grouped pages
+(sorted by `slug`) so translations take precedence, or falls back to
+**RAN Apps**.
 
 When a user can open one RAN page, it stays under `parent`; when they can open
 two or more, they group under **RAN Apps**. Link to the page with
