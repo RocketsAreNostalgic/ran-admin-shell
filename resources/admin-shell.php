@@ -97,7 +97,7 @@ if ( '' !== $ran_admin_shell_navigation_variant && $ran_admin_shell_navigation &
 		. '::view-transition-old(root),::view-transition-new(root){animation:none}'
 		. '}</style>';
 }
-// A <header> here would be a banner landmark inside WordPress's main one.
+// Not a <header>: inside WordPress's main landmark, axe reports one as a misplaced banner.
 ?>
 <div class="ran-admin-shell<?php echo '' === $ran_admin_shell_strapline ? ' ran-admin-shell--name-only' : ''; ?><?php echo isset( $ran_admin_shell['color_scheme'] ) && 'inverse' === $ran_admin_shell['color_scheme'] ? ' ran-admin-shell--inverse' : ''; ?>">
 	<?php if ( $ran_admin_shell_has_background ) : ?>

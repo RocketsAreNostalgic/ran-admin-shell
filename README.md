@@ -67,7 +67,7 @@ add_action( 'admin_menu', static function (): void {
 } );
 ```
 
-The first six are required. The shared menu has one name, so it uses the first translated `menu_title`, in the order of the plugins' slugs. Without one, it's called RAN Apps. `admin_menu` runs late enough for WordPress to load translations.
+The first six are required. The shared menu has one name, so it uses the first translated `menu_title`, in the order of the plugins' slugs, from a plugin whose page the person can open. Without one, it's called RAN Apps. `admin_menu` runs late enough for WordPress to load translations.
 
 Because the page can move:
 

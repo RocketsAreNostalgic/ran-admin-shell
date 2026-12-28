@@ -93,7 +93,7 @@ $GLOBALS['ran_apps_menu']['copies'][3] = static function ( array $pages ): void 
 	}
 
 	// Each plugin sends the menu's name in the person's language, or in English without a translation.
-	$translated = array_diff( array_column( $grouped, 'menu_title' ), array( '', 'RAN Apps' ) );
+	$translated = array_diff( array_map( 'trim', array_filter( array_column( $grouped, 'menu_title' ), 'is_string' ) ), array( '', 'RAN Apps' ) );
 	$menu_title = array() === $translated ? 'RAN Apps' : reset( $translated );
 
 	add_menu_page(
